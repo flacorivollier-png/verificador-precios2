@@ -493,6 +493,10 @@ body.onhome .top{display:none}
 .tmore{margin:4px 0 0 -56px;width:calc(100% + 56px);justify-content:center}
 .tempty{color:var(--mute);padding:6px 0 18px}
 
+
+/* foto sin pie */
+.ph.nocap figcaption{display:none}
+.ph.polaroid.nocap{padding-bottom:26px}
 @media(min-width:700px){.sheet{margin:18px 24px 30px;padding-left:40px;padding-right:40px}.sheet[data-paper=lined]{padding-left:76px}.sheet[data-paper=lined]::before{left:56px}.pad{padding:22px 24px}}
 @media(max-width:420px){.moodname{display:none}.stats b{font-size:24px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -993,7 +997,7 @@ $('#photoIn').onchange=async e=>{const files=[...e.target.files];e.target.value=
  for(const f of files){try{const [{url,thumb,portrait},gps]=await Promise.all([shrink(f,1400,.82),readGPS(f)]);const r=(Math.random()*4-2).toFixed(1),pid=uid();
    let ll=gps;if(!ll&&t.loc)ll={lat:t.loc.lat,lon:t.loc.lon,name:t.loc.name};if(!ll)noLoc++;
    const at=ll?` data-lat="${ll.lat}" data-lon="${ll.lon}" data-place="${esc(ll.name||'')}"`:'';
-   insertHTML(`<figure class="ph polaroid m" data-pid="${pid}"${at} data-thumb="${thumb}" contenteditable="false" style="--r:${r}deg;--w:${portrait?'45%':'70%'}"><img src="${url}" alt=""><figcaption contenteditable="true" data-ph="Escribí algo…"></figcaption></figure><p><br></p>`);
+   insertHTML(`<figure class="ph polaroid m nocap" data-pid="${pid}"${at} data-thumb="${thumb}" contenteditable="false" style="--r:${r}deg;--w:${portrait?'45%':'70%'}"><img src="${url}" alt=""><figcaption contenteditable="true" data-ph="Escribí algo…"></figcaption></figure><p><br></p>`);
    if(gps){if(!t.loc)setEntryLoc(t,gps);reverseGeocode(gps.lat,gps.lon).then(n=>{const fig=ed.querySelector(`[data-pid="${pid}"]`);if(n&&fig){fig.dataset.place=n;changed()}})}
   }catch{toast('No se pudo leer una imagen')}}
  if(noLoc)setTimeout(()=>toast(noLoc>1?'Esas fotos no traen ubicación: tocá cada una → Lugar':'Esa foto no trae ubicación: tocala → Lugar'),1200)};
@@ -1043,6 +1047,7 @@ const endDrag=e=>{if(!drag||e.pointerId!==drag.id)return;const moved=drag.starte
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 function renderBar(){const el=selEl;if(!el)return;const isStk=el.classList.contains('stk');let h='';
  if(!isStk){h+=[['polaroid','Polaroid'],['tape','Cinta'],['plain','Simple'],['round','Círculo']].map(([k,n])=>`<button class="t${el.classList.contains(k)?' on':''}" data-st="${k}"><small>${n}</small></button>`).join('')+'<span class="sep"></span>';
+  h+=`<button class="t${el.classList.contains('nocap')?'':' on'}" data-cap="1"><small>Texto</small></button><span class="sep"></span>`;
   h+=[['s','S'],['m','M'],['l','L']].map(([k,n])=>`<button class="t" data-sz="${k}"><small>${n}</small></button>`).join('')+'<span class="sep"></span>';
   if(!el.classList.contains('free'))h+=`<button class="t${el.classList.contains('fl')?' on':''}" data-fl="fl" aria-label="Texto a la derecha">${ic('alignL')}</button><button class="t${!el.classList.contains('fl')&&!el.classList.contains('fr')?' on':''}" data-fl="" aria-label="Centrada">${ic('alignC')}</button><button class="t${el.classList.contains('fr')?' on':''}" data-fl="fr" aria-label="Texto a la izquierda">${ic('alignR')}</button><span class="sep"></span>`}
  else h+=[['48','S'],['72','M'],['120','L']].map(([k,n])=>`<button class="t" data-h="${k}"><small>${n}</small></button>`).join('')+'<span class="sep"></span>';
@@ -1060,6 +1065,7 @@ bar.onclick=e=>{const b=e.target.closest('.t');if(!b||!selEl)return;const el=sel
    if(k==='del'){delete fig.dataset.lat;delete fig.dataset.lon;delete fig.dataset.place;changed();renderBar()}});return}
  if(d.st){el.classList.remove('polaroid','tape','plain','round','draw');el.classList.add(d.st)}
  if(d.sz){el.classList.remove('s','m','l');el.style.setProperty('--w',{s:'32%',m:'55%',l:'100%'}[d.sz])}
+ if(d.cap){const off=el.classList.toggle('nocap');if(!off){const c=el.querySelector('figcaption');if(c)requestAnimationFrame(()=>c.focus())}}
  if(d.mkfree){makeFree(el);growEd()}
  if(d.unfree){el.classList.remove('free');['--x','--y','--z'].forEach(p=>el.style.removeProperty(p));growEd()}
  if(d.front){el.style.setProperty('--z',topZ()+1)}
@@ -1122,7 +1128,7 @@ function trimmed(){const {width:w,height:h}=cv;const d=cx.getImageData(0,0,w,h).
  const c=document.createElement('canvas');const k=Math.min(1,1400/Math.max(x1-x0,y1-y0));c.width=Math.round((x1-x0)*k);c.height=Math.round((y1-y0)*k);c.getContext('2d').drawImage(cv,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);return c.toDataURL('image/png')}
 $('#dSave').onclick=async()=>{const url=trimmed();if(!url)return toast('La hoja está vacía');$('#draw').classList.remove('on');
  if(drawMode==='sticker'){const s={id:uid(),url};stickers.unshift(s);await DB.put('stickers',s).catch(()=>{});insertSticker(url);toast('Sticker guardado en tu colección')}
- else insertHTML(`<figure class="ph draw m" contenteditable="false"><img src="${url}" alt="Dibujo"><figcaption contenteditable="true" data-ph=""></figcaption></figure><p><br></p>`)};
+ else insertHTML(`<figure class="ph draw m nocap" contenteditable="false"><img src="${url}" alt="Dibujo"><figcaption contenteditable="true" data-ph=""></figcaption></figure><p><br></p>`)};
 
 /* ---------- dictado ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
