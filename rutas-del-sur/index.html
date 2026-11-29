@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rutas del Sur">
+<meta name="theme-color" content="#0d1b2a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Rutas del Sur</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="view"></div>
+
+<div id="loading" class="screen">
+  <div class="brand"><div class="logo">RUTAS DEL SUR</div><div class="sub">Simulador de camiones · De Ushuaia a La Quiaca</div></div>
+  <div class="bar"><div id="loadbar"></div></div>
+  <div id="loadmsg">Cargando…</div>
+</div>
+
+<div id="menu" class="screen hidden">
+  <div class="brand"><div class="logo">RUTAS DEL SUR</div><div class="sub">Simulador de camiones · De Ushuaia a La Quiaca</div></div>
+  <div class="menu-btns">
+    <button id="btnContinue" class="big">Continuar</button>
+    <button id="btnNew" class="big">Nueva partida</button>
+    <button id="btnHelp">Cómo jugar</button>
+    <button id="btnSettings">Ajustes</button>
+  </div>
+  <div class="foot">Recomendado: celular horizontal · Agregalo a la pantalla de inicio para jugar a pantalla completa</div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <div class="pill" id="hMoney">$ 0</div>
+    <div class="pill" id="hClock">Día 1 · 08:00</div>
+    <div class="pill" id="hFatigue" title="Cansancio">😴 0 h</div>
+    <button class="pill btn" id="bMenu">☰</button>
+  </div>
+  <div id="gps" class="hidden"><div id="gpsMain"></div><div id="gpsSub"></div></div>
+  <div id="job" class="hidden"></div>
+  <div id="minimapWrap"><canvas id="minimap" width="300" height="300"></canvas><div id="where"></div></div>
+  <div id="action" class="hidden"></div>
+  <div id="dash">
+    <div id="limit">90</div>
+    <div id="speed"><span id="kmh">0</span><small>km/h</small></div>
+    <div id="gearBox"><div id="gear">D1</div><div id="rpm"><div id="rpmBar"></div></div></div>
+    <div id="gauges">
+      <div class="g"><span>⛽</span><div class="gb"><div id="fuelBar"></div></div></div>
+      <div class="g"><span>🔧</span><div class="gb"><div id="dmgBar"></div></div></div>
+    </div>
+  </div>
+  <div id="controls">
+    <div id="steerZone"><div id="steerKnob"></div><div class="lbl">◀ DIRECCIÓN ▶</div></div>
+    <div id="steerBtns" class="hidden"><button id="bLeft">◀</button><button id="bRight">▶</button></div>
+    <div id="pedals">
+      <button id="bGear" class="small">D</button>
+      <button id="bBrake">FRENO</button>
+      <button id="bGas">ACELERAR</button>
+    </div>
+    <div id="sideBtns">
+      <button id="bCam" class="small">🎥</button>
+      <button id="bLights" class="small">💡</button>
+      <button id="bHorn" class="small">📯</button>
+      <button id="bMap" class="small">🗺️</button>
+      <button id="bHand" class="small">P</button>
+    </div>
+  </div>
+</div>
+
+<div id="panel" class="hidden"><div id="panelBox"><button id="panelClose">✕</button><div id="panelBody"></div></div></div>
+<div id="mapScreen" class="hidden">
+  <canvas id="bigmap"></canvas>
+  <div id="mapTools"><button id="mapZin">＋</button><button id="mapZout">－</button><button id="mapMe">◎</button><button id="mapClose">✕</button></div>
+  <div id="mapInfo" class="hidden"></div>
+  <div id="mapLegend"><span class="l asf"></span>Asfalto <span class="l aut"></span>Autopista <span class="l rip"></span>Ripio <span class="l gps"></span>GPS</div>
+</div>
+<div id="toasts"></div>
+<div id="fade"></div>
+<div id="rotate" class="hidden">Girá el celular para jugar en horizontal ↻<button id="rotOk">Seguir igual</button></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
