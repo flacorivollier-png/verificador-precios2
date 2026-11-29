@@ -558,6 +558,14 @@ body.onhome .top{display:none}
 .inotes{min-height:110px;padding:12px 14px;margin-top:10px;font:16px/1.5 'Nunito',sans-serif;resize:vertical}
 #iProg[hidden]{display:none}
 
+
+/* fotos que empujan el texto */
+.ph{transform:translate(var(--dx,0px),var(--dy,0px)) rotate(var(--r,0deg))}
+.ph.fl,.ph.fr{width:min(70%,var(--w,45%))}
+.ph.fl{margin-left:0}.ph.fr{margin-right:0}
+.ph.dragging{opacity:.85;z-index:30;pointer-events:none;transition:none}
+.drop{position:absolute;height:4px;border-radius:2px;background:var(--accent);z-index:16;pointer-events:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent)}
+.drop[hidden]{display:none}
 @media(min-width:700px){.sheet{margin:18px 24px 30px;padding-left:40px;padding-right:40px}.sheet[data-paper=lined]{padding-left:76px}.sheet[data-paper=lined]::before{left:56px}.pad{padding:22px 24px}}
 @media(max-width:420px){.moodname{display:none}.stats b{font-size:24px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -1123,7 +1131,7 @@ async function setPhotoLoc(fig,ll){const lat=+(+ll.lat).toFixed(5),lon=+(+ll.lon
 let selEl=null;const bar=$('#imgBar');
 let hintShown=false;
 function select(el){if(selEl===el){renderHdl();return}deselect();selEl=el;el.classList.add('sel');renderBar();bar.classList.add('on');renderHdl();
- if(!hintShown){hintShown=true;toast('Arrastrala para moverla · la manija de abajo cambia el tamaño y la de arriba la gira')}}
+ if(!hintShown){hintShown=true;toast(selEl&&selEl.classList.contains('stk')?'Arrastralo a donde quieras · las manijas lo agrandan y lo giran':'Arrastrala: soltala a la izquierda, al centro o a la derecha y el texto se acomoda')}}
 function deselect(){if(selEl)selEl.classList.remove('sel');selEl=null;bar.classList.remove('on');$('#hdl').hidden=true}
 const hdl=$('#hdl');
 function renderHdl(){const el=selEl;if(!el||!el.isConnected){hdl.hidden=true;return}const sr=sheet.getBoundingClientRect(),r=el.getBoundingClientRect();
@@ -1145,13 +1153,27 @@ function startDrag(e,mode){const el=selEl,er=ed.getBoundingClientRect();e.preven
 ed.addEventListener('pointerdown',e=>{const el=e.target.closest('.ph,.stk');if(!el||el!==selEl||e.target.closest('figcaption'))return;startDrag(e,'move')});
 hdl.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-h]');if(h&&selEl)startDrag(e,h.dataset.h)});
 document.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag,el=d.el,dx=e.clientX-d.x0,dy=e.clientY-d.y0;
+ if(d.mode==='move'&&(d.flow||(!d.started&&el.classList.contains('ph')&&!el.classList.contains('free')))){if(!d.started){if(Math.hypot(dx,dy)<6)return;d.started=true;d.flow=true;el.classList.add('dragging');hdl.hidden=true}
+  if(d.sc0===undefined)d.sc0=scrollY;const edge=e.clientY<(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toph'))||70)+150?-1:e.clientY>innerHeight-170?1:0;if(edge)scrollBy(0,edge*10);
+  el.style.setProperty('--dx',dx+'px');el.style.setProperty('--dy',(dy+scrollY-d.sc0)+'px');d.tg=flowTarget(e.clientX,e.clientY);showDrop(d.tg);return}
  if(d.mode==='move'){if(!d.started){if(Math.hypot(dx,dy)<6)return;d.started=true;makeFree(el);d.sx=parseFloat(el.style.getPropertyValue('--x'));d.sy=parseFloat(el.style.getPropertyValue('--y'))}
   const x=Math.min(95,Math.max(-20,d.sx+dx/d.er.width*100)),y=Math.max(-40,d.sy+dy);el.style.setProperty('--x',x.toFixed(2)+'%');el.style.setProperty('--y',Math.round(y)+'px')}
  if(d.mode==='size'){if(el.classList.contains('stk')){el.style.setProperty('--h',Math.round(Math.min(420,Math.max(24,d.h0+(dx+dy)/2)))+'px')}
   else{el.classList.remove('s','m','l');el.style.setProperty('--w',Math.min(100,Math.max(22,(d.w0+dx)/d.er.width*100)).toFixed(1)+'%')}}
  if(d.mode==='rot'){let a=Math.atan2(e.clientY-d.cy,e.clientX-d.cx)*180/Math.PI+90;if(a>180)a-=360;if(Math.abs(a)<4)a=0;el.style.setProperty('--r',Math.round(a)+'deg')}
  renderHdl()});
-const endDrag=e=>{if(!drag||e.pointerId!==drag.id)return;const moved=drag.started;drag=null;if(moved){growEd();renderBar();changed()}};
+const endDrag=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag,moved=d.started;drag=null;
+ if(d.flow){const el=d.el;el.style.removeProperty('--dx');el.style.removeProperty('--dy');el.classList.remove('dragging','fl','fr');dropEl.hidden=true;
+  if(d.tg){if(d.tg.side)el.classList.add(d.tg.side);if(d.tg.ref)ed.insertBefore(el,d.tg.ref);else{ed.appendChild(el);const p=document.createElement('p');p.innerHTML='<br>';ed.appendChild(p)}}}
+ if(moved){growEd();renderBar();changed();requestAnimationFrame(renderHdl)}};
+const dropEl=document.createElement('div');dropEl.className='drop';dropEl.hidden=true;sheet.appendChild(dropEl);
+function flowTarget(x,y){const er=ed.getBoundingClientRect(),el=drag&&drag.el;const blocks=[...ed.children].filter(c=>c!==el&&!c.classList.contains('free'));
+ let ref=null,lineY=null;for(const b of blocks){const r=b.getBoundingClientRect();if(!r.height)continue;if(y<r.bottom){ref=b;lineY=r.top;break}}
+ if(!ref){const last=blocks[blocks.length-1];lineY=last?last.getBoundingClientRect().bottom:er.top}
+ const rx=(x-er.left)/er.width;return{ref,lineY,side:rx<.36?'fl':rx>.64?'fr':''}}
+function showDrop(t){const sr=sheet.getBoundingClientRect(),er=ed.getBoundingClientRect(),w=t.side?er.width*.42:er.width*.6;
+ const left=t.side==='fl'?er.left:t.side==='fr'?er.right-w:er.left+(er.width-w)/2;
+ Object.assign(dropEl.style,{left:(left-sr.left)+'px',top:(t.lineY-sr.top-2)+'px',width:w+'px'});dropEl.hidden=false}
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 function renderBar(){const el=selEl;if(!el)return;const isStk=el.classList.contains('stk');let h='';
  if(!isStk){h+=[['polaroid','Polaroid'],['tape','Cinta'],['plain','Simple'],['round','Círculo']].map(([k,n])=>`<button class="t${el.classList.contains(k)?' on':''}" data-st="${k}"><small>${n}</small></button>`).join('')+'<span class="sep"></span>';
@@ -1159,7 +1181,7 @@ function renderBar(){const el=selEl;if(!el)return;const isStk=el.classList.conta
   h+=[['s','S'],['m','M'],['l','L']].map(([k,n])=>`<button class="t" data-sz="${k}"><small>${n}</small></button>`).join('')+'<span class="sep"></span>';
   if(!el.classList.contains('free'))h+=`<button class="t${el.classList.contains('fl')?' on':''}" data-fl="fl" aria-label="Texto a la derecha">${ic('alignL')}</button><button class="t${!el.classList.contains('fl')&&!el.classList.contains('fr')?' on':''}" data-fl="" aria-label="Centrada">${ic('alignC')}</button><button class="t${el.classList.contains('fr')?' on':''}" data-fl="fr" aria-label="Texto a la izquierda">${ic('alignR')}</button><span class="sep"></span>`}
  else h+=[['48','S'],['72','M'],['120','L']].map(([k,n])=>`<button class="t" data-h="${k}"><small>${n}</small></button>`).join('')+'<span class="sep"></span>';
- h+=el.classList.contains('free')?`<button class="t" data-unfree="1"><small>Al texto</small></button><button class="t" data-front="1"><small>Al frente</small></button><span class="sep"></span>`:`<button class="t" data-mkfree="1"><small>Mover libre</small></button><span class="sep"></span>`;
+ h+=el.classList.contains('free')?`<button class="t" data-unfree="1"><small>Al texto</small></button><button class="t" data-front="1"><small>Al frente</small></button><span class="sep"></span>`:`<button class="t" data-mkfree="1"><small>Encima del texto</small></button><span class="sep"></span>`;
  if(!isStk&&!el.classList.contains('draw'))h+=`<button class="t${el.dataset.lat?' on':''}" data-locb="1">${ic('pin')}<small>Lugar</small></button><span class="sep"></span>`;
  h+=`<button class="t" data-rot="1" aria-label="Girar">${ic('rotate')}</button><button class="t" data-del="1" aria-label="Borrar">${ic('trash')}</button><button class="t" data-x="1" aria-label="Listo">${ic('x')}</button>`;bar.innerHTML=h}
 bar.addEventListener('pointerdown',e=>e.preventDefault());
