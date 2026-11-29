@@ -115,7 +115,9 @@ button.pressed { background: rgba(255, 255, 255, 0.45) !important; }
   #steerZone { height: 104px; } #bGas { height: 112px; width: 78px; } #bBrake { height: 86px; width: 78px; }
   #steerBtns button { width: 76px; height: 86px; }
   #steerZone { width: 28vw; }
-  #sideBtns { top: calc(164px + var(--st)); right: calc(10px + var(--sr)); display: grid; grid-template-columns: repeat(2, 40px); gap: 4px; }
+  #sideBtns { top: auto; bottom: calc(124px + var(--sb)); right: calc(10px + var(--sr)); display: flex; flex-direction: row; gap: 5px; }
+  .toast { font-size: 13px; padding: 6px 10px; } .toast.big { font-size: 14px; }
+  #toasts { top: calc(56px + var(--st)); }
   #sideBtns button.small { width: 40px; height: 40px; font-size: 15px; }
   #where { font-size: 10px; }
   #minimapWrap, #minimap { width: 108px; } #minimap { height: 108px; }

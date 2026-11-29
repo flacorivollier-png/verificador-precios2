@@ -66,7 +66,7 @@ export function buildTractor(color, modelId) {
   sw.position.set(4.85, 2.55 + tall * 0.6, -0.55); sw.rotation.y = Math.PI / 2; sw.rotation.x = 0;
   const swp = new THREE.Group(); swp.add(sw); swp.rotation.z = -0.5; swp.position.set(0, 0, 0);
   g.add(sw); g.userData.wheel = sw;
-  g.userData.cabEye = new THREE.Vector3(4.6, 3.0 + tall * 0.6, -0.55);
+  g.userData.cabEye = new THREE.Vector3(4.45, 2.95 + tall * 0.6, -0.55);
   // luces de cabina
   for (let i = -2; i <= 2; i++) { const l = box(0.08, 0.06, 0.12, new THREE.MeshBasicMaterial({ color: 0xffa020 }), 5.55, 4.1 + tall, i * 0.45); l.castShadow = false; g.add(l); }
   return g;
@@ -280,7 +280,7 @@ export class Truck {
     } else { this.gearN = this.gear === 'R' ? -1 : 0; this.rpm = lerp(this.rpm, 700 + thr * 1200, 1 - Math.exp(-dt * 5)); }
     // combustible (litros)
     const realKm = dist / S;
-    this.fuelUse = realKm * m.cons * (0.45 + 0.55 * thr + (mass - 16000) / 60000) * (1 + Math.max(0, slope) * 6) + dt * 0.0015 * (thr * 3 + 1);
+    this.fuelUse = realKm * m.cons * (0.6 + 0.4 * thr + (mass - 16000) / 120000) * (1 + Math.max(0, slope) * 6) + dt * 0.0015 * (thr * 3 + 1);
     this.wheelRot -= ds / 0.52;
     this.updateMesh(inp);
   }

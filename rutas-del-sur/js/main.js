@@ -507,7 +507,7 @@ function updateCamera(dt) {
     tmpV.copy(truck.mesh.userData.cabEye || new THREE.Vector3(4.6, 3, -0.55));
     truck.mesh.localToWorld(tmpV);
     camera.position.copy(tmpV);
-    tmpQ.setFromEuler(new THREE.Euler(camPitch * 0.6 - 0.06, -Math.PI / 2 + camYaw, 0, 'YXZ'));
+    tmpQ.setFromEuler(new THREE.Euler(camPitch * 0.6 - 0.13, -Math.PI / 2 + camYaw, 0, 'YXZ'));
     camera.quaternion.copy(truck.mesh.quaternion).multiply(tmpQ);
     return;
   }
@@ -645,5 +645,5 @@ function saveNow() { const s = st(); if (!truck) return; s.x = truck.x; s.z = tr
 window.addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); if (audio) audio.ctx.suspend(); } else if (audio && running) audio.ctx.resume(); });
 
-window.__rds = { get truck() { return truck; }, teleport, G, sim, CITY, get camMode() { return camMode; }, set camMode(v) { camMode = v; } };
+window.__rds = { stop() { running = false; }, info() { return renderer.info.render; }, get truck() { return truck; }, teleport, G, sim, CITY, get camMode() { return camMode; }, set camMode(v) { camMode = v; } };
 boot().catch(e => { console.error(e); $('loadmsg').textContent = 'Error: ' + e.message; });

@@ -1,6 +1,6 @@
 // Mundo: terreno por chunks, rutas, puentes, ríos, ciudades, vegetación y carteles.
 import * as THREE from 'three';
-import { CITY, CITY_LIST, natural, fbm, smooth, clamp, lerp, rand, S, VS, LAKE_LIST, proj, BIOME_INFO } from './geo.js';
+import { ridgeH, CITY, CITY_LIST, natural, fbm, smooth, clamp, lerp, rand, S, VS, LAKE_LIST, proj, BIOME_INFO } from './geo.js';
 import { edges, adj, rivers, nearestRoad, nearestRiver, roadsNear, riversNear, STEP, LIMITS } from './network.js';
 
 export const CHUNK = 400;
@@ -251,6 +251,7 @@ const _n = {}, _r = {}, _rv = {};
 export function terrainH(x, z, info = _n) {
   natural(x, z, info);
   let h = info.h;
+  const rh = ridgeH(x, z, info);
   const rv = nearestRiver(x, z, 90, _rv);
   info.river = null;
   if (rv.r) {
@@ -270,6 +271,11 @@ export function terrainH(x, z, info = _n) {
       if (f > 0) h = lerp(h, rr.h - 0.3, f);
     }
     info.road = E;
+  }
+  if (rh > 0) {
+    const f = rr.e ? smooth(rr.e.halfW + 16, 75, rr.d) : 1;
+    const rf = rv.r ? smooth(rv.r.hw, rv.r.hw + 60, rv.d) : 1;
+    h += rh * f * rf;
   }
   // ciudades niveladas
   const c = info.city;
@@ -861,7 +867,7 @@ const WIND = [CITY.comodoro, CITY.madryn, CITY.bahiablanca, CITY.riogallegos, CI
 const OIL = [CITY.comodoro, CITY.caletaolivia, CITY.lasheras, CITY.pico, CITY.cutralco, CITY.catriel, CITY.neuquen, CITY.malargue, CITY.veinticincomayo];
 function* buildScenery(ch, x0, z0, H, infos, N, step) {
   const q = world.quality;
-  const dens = q === 'bajo' ? 0.45 : q === 'alto' ? 1.3 : 0.85;
+  const dens = q === 'bajo' ? 0.35 : q === 'alto' ? 1.2 : 0.6;
   const r = rand((ch.cx * 73856093) ^ (ch.cz * 19349663));
   const mid = infos[(N >> 1) * N + (N >> 1)];
   const list = SCENERY[mid.biome] || SCENERY.pampa;
@@ -961,8 +967,7 @@ function* farGen(cx, cz) {
     for (let i = 0; i < N; i++) {
       const x = cx - FAR_SIZE / 2 + i * st, z = cz - FAR_SIZE / 2 + j * st;
       natural(x, z, info);
-      let h = info.h;
-      // el centro queda debajo de los chunks cercanos
+      let h = info.h + ridgeH(x, z, info) * 0.85;
       H[j * N + i] = h;
       pos[(j * N + i) * 3] = x; pos[(j * N + i) * 3 + 1] = h - 1.2; pos[(j * N + i) * 3 + 2] = z;
       terrainColor(info, x, z, 0.2 * info.rough + clamp(info.elev / 6000, 0, 0.4), c3);

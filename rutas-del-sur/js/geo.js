@@ -286,3 +286,14 @@ export function natural(x, z, out = tmp) {
   return out;
 }
 export function naturalH(x, z) { return natural(x, z).h; }
+
+// Cerros escarpados (quebradas, cordillera). Se suman lejos de las rutas.
+const RIDGE_AMP = { quebrada: 55, andino: 45, puna: 30, fuego_bosque: 35, sierras: 22, cuyo: 14, yungas: 30, selva: 8, estepa: 6 };
+export function ridgeH(x, z, info) {
+  const a = RIDGE_AMP[info.biome]; if (!a) return 0;
+  const r = 1 - Math.abs(fbm(x / 420, z / 420, 3, 55));
+  const cityF = smooth(info.city.r * 1.5, info.city.r * 5, info.cityD);
+  const seaF = smooth(0, 3, info.sea);
+  const lakeF = info.lake ? smooth(-0.2, -2, info.lakeD) : 1;
+  return a * r * r * r * cityF * seaF * lakeF;
+}
