@@ -36,7 +36,12 @@ async function boot() {
   $('menu').classList.remove('hidden');
   $('btnContinue').classList.toggle('hidden', !saved);
   $('btnContinue').onclick = () => startGame(G.load());
-  $('btnNew').onclick = () => { if (saved && !confirm('¿Empezar una partida nueva? Se pierde la actual.')) return; startGame(null); };
+  $('btnNew').onclick = () => {
+    if (!G.hasSave()) return startGame(null);
+    panel(`<h2>Nueva partida</h2><p>Ya tenés una partida guardada. Si empezás de nuevo, se pierde.</p><div class="row"><button class="danger" id="newYes">Empezar de cero</button><button id="newNo">Volver</button></div>`);
+    $('newYes').onclick = () => { closePanel(); startGame(null); };
+    $('newNo').onclick = closePanel;
+  };
   $('btnHelp').onclick = () => showHelp();
   $('btnSettings').onclick = () => { G.setState(G.state || saved || G.newState()); showSettings(true); };
   window.addEventListener('resize', onResize);
@@ -394,7 +399,7 @@ function showSettings(fromMenu) {
   document.querySelectorAll('[data-steer]').forEach(b => b.onclick = () => { s.settings.steer = b.dataset.steer; setSteerMode(s.settings.steer); G.save(); showSettings(fromMenu); });
   document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { s.settings.quality = b.dataset.q; G.save(); showSettings(fromMenu); });
   document.querySelectorAll('[data-vol]').forEach(b => b.onclick = () => { s.settings.sound = +b.dataset.vol; if (audio) audio.master.gain.value = s.settings.sound; G.save(); showSettings(fromMenu); });
-  $('wipe').onclick = () => { if (confirm('¿Borrar la partida guardada?')) { G.wipe(); location.reload(); } };
+  $('wipe').onclick = () => { $('wipe').outerHTML = '<button class="danger" id="wipe2">Tocá de nuevo para confirmar el borrado</button>'; $('wipe2').onclick = () => { G.wipe(); location.reload(); }; };
 }
 function showHelp() {
   panel(`<h2>❓ Cómo jugar</h2>
