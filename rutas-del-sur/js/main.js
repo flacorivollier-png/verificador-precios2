@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { buildRaster, CITY, CITY_LIST, natural, clamp, lerp, smooth, S, BIOME_INFO, fbm, rand } from './geo.js';
 import { buildNetwork, edges, adj, dijkstra, routeKm, STEP, LIMITS } from './network.js';
 import { initWorld, updateWorld, world, groundAt, setNight, loadedAround, CHUNK } from './world.js';
-import { Truck, headMat } from './truck.js';
+import { Truck, headMat, setTruckEnv } from './truck.js';
 import { Traffic } from './traffic.js';
 import * as G from './game.js';
-import { $, input, initInput, pollInput, toast, fade, panel, closePanel, panelOpen, initPanel, hud, setActions, drawMinimap, BigMap, closeMap, setSteerMode } from './ui.js';
+import { $, input, initInput, pollInput, toast, fade, panel, closePanel, panelOpen, initPanel, hud, setActions, drawMinimap, BigMap, closeMap, setSteerMode, requestTiltPermission, needsTiltPermission, tilt } from './ui.js';
 
 const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 function setLoad(p, msg) { $('loadbar').style.width = (p * 100).toFixed(0) + '%'; if (msg) $('loadmsg').textContent = msg; }
@@ -35,12 +35,22 @@ async function boot() {
   $('loading').classList.add('hidden');
   $('menu').classList.remove('hidden');
   $('btnContinue').classList.toggle('hidden', !saved);
-  $('btnContinue').onclick = () => startGame(G.load());
+  const askTilt = (s) => { if (s && s.settings && s.settings.steer === 'inclinar' && needsTiltPermission()) requestTiltPermission(); };
+  $('btnContinue').onclick = () => { const s = G.load(); askTilt(s); startGame(s); };
   $('btnNew').onclick = () => {
     if (!G.hasSave()) return startGame(null);
     panel(`<h2>Nueva partida</h2><p>Ya tenés una partida guardada. Si empezás de nuevo, se pierde.</p><div class="row"><button class="danger" id="newYes">Empezar de cero</button><button id="newNo">Volver</button></div>`);
-    $('newYes').onclick = () => { closePanel(); startGame(null); };
+    $('newYes').onclick = () => { askTilt(G.load()); closePanel(); startGame(null); };
     $('newNo').onclick = closePanel;
+  };
+  const labels = { botones: 'Dirección: ◀ ▶ botones', inclinar: 'Dirección: 📱 inclinar el celular', volante: 'Dirección: volante deslizante' };
+  sim.steerPref = (saved && saved.settings.steer) || 'botones';
+  $('btnSteer').textContent = labels[sim.steerPref];
+  $('btnSteer').onclick = () => {
+    const order = ['botones', 'inclinar', 'volante'];
+    sim.steerPref = order[(order.indexOf(sim.steerPref) + 1) % 3];
+    if (sim.steerPref === 'inclinar') requestTiltPermission();
+    $('btnSteer').textContent = labels[sim.steerPref];
   };
   $('btnHelp').onclick = () => showHelp();
   $('btnSettings').onclick = () => { G.setState(G.state || saved || G.newState()); showSettings(true); };
@@ -73,9 +83,27 @@ function initRenderer(quality) {
   // cielo
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x3f7fd6) }, hor: { value: new THREE.Color(0xbcd8ee) }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0xfff3c4) } },
+    uniforms: { top: { value: new THREE.Color(0x3f7fd6) }, hor: { value: new THREE.Color(0xbcd8ee) }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0xfff3c4) }, uTime: { value: 0 }, uCloud: { value: 0.45 }, uCloudCol: { value: new THREE.Color(0xffffff) } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 hor; uniform vec3 sunDir; uniform vec3 sunCol; varying vec3 vP; void main(){ float h = max(vP.y, 0.0); vec3 c = mix(hor, top, pow(h, 0.55)); if (vP.y < 0.0) c = hor; float s = max(dot(normalize(vP), normalize(sunDir)), 0.0); c += sunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.25); gl_FragColor = vec4(c, 1.0); }',
+    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunDir; uniform vec3 sunCol; uniform float uTime; uniform float uCloud; uniform vec3 uCloudCol; varying vec3 vP;
+      float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }
+      float fb(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += vn(p) * a; p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+      void main(){
+        vec3 d = normalize(vP); float h = max(d.y, 0.0);
+        vec3 c = mix(hor, top, pow(h, 0.55)); if (d.y < 0.0) c = hor;
+        float s = max(dot(d, normalize(sunDir)), 0.0);
+        c += sunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.25);
+        if (d.y > 0.01) {
+          vec2 uv = d.xz / (d.y + 0.08) * 1.4 + vec2(uTime * 0.012, uTime * 0.004);
+          float n = fb(uv);
+          float cov = smoothstep(1.0 - uCloud, 1.0 - uCloud + 0.28, n);
+          float shade = 0.72 + 0.28 * smoothstep(0.3, 0.9, fb(uv * 1.7 + 3.0));
+          vec3 cc = uCloudCol * shade + sunCol * pow(s, 6.0) * 0.4;
+          c = mix(c, cc, cov * smoothstep(0.01, 0.18, d.y) * 0.95);
+        }
+        gl_FragColor = vec4(c, 1.0);
+      }`,
   });
   sky = new THREE.Mesh(new THREE.SphereGeometry(8000, 24, 12), skyMat); sky.renderOrder = -10; scene.add(sky);
   const sp = new Float32Array(1500 * 3); const r = rand(3);
@@ -90,6 +118,16 @@ function initRenderer(quality) {
   rainSys.visible = false; rainSys.frustumCulled = false; scene.add(rainSys);
   headSpot = new THREE.SpotLight(0xfff2d0, 0, 160, 0.55, 0.5, 1.2);
   scene.add(headSpot); scene.add(headSpot.target);
+}
+// mapa de entorno (reflejos del cielo) para el camión, regenerado cada tanto
+let pmrem = null, envScene = null, envSky = null, envRT = null;
+function updateEnv() {
+  if (!pmrem) { pmrem = new THREE.PMREMGenerator(renderer); envScene = new THREE.Scene(); envSky = new THREE.Mesh(new THREE.SphereGeometry(100, 24, 12), sky.material); envScene.add(envSky);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a4636 })); ground.position.y = -8; envScene.add(ground); envScene.userData.ground = ground; }
+  envScene.userData.ground.material.color.copy(scene.fog.color).multiplyScalar(0.45);
+  const rt = pmrem.fromScene(envScene, 0.02);
+  setTruckEnv(rt.texture);
+  if (envRT) envRT.dispose(); envRT = rt;
 }
 function onResize() { if (!renderer) return; renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); checkRotate(); if (!$('mapScreen').classList.contains('hidden')) { bigmap.resize(); bigmap.draw(); } }
 function checkRotate() { const portrait = innerHeight > innerWidth * 1.1 && /iPhone|Android|iPad/.test(navigator.userAgent); $('rotate').classList.toggle('hidden', !portrait || sim.rotOk); }
@@ -135,6 +173,7 @@ async function startGame(s) {
   ensureAudio();
   G.setState(s || G.newState());
   const S0 = st();
+  if (sim.steerPref) S0.settings.steer = sim.steerPref;
   $('menu').classList.add('hidden');
   $('loading').classList.remove('hidden'); setLoad(0.75, 'Preparando el camión…'); await frame();
   if (truck) { scene.remove(truck.mesh); truck.detach(); }
@@ -145,6 +184,7 @@ async function startGame(s) {
   truck.lights = !!S0.lightsOn;
   if (traffic) traffic.clear();
   traffic = new Traffic(scene, S0.settings.quality === 'bajo' ? 8 : S0.settings.quality === 'alto' ? 18 : 12);
+  tilt.sens = S0.settings.sens || 1;
   setSteerMode(S0.settings.steer);
   await preload(truck.x, truck.z, 'Cargando paisaje…');
   $('loading').classList.add('hidden');
@@ -393,10 +433,12 @@ function showSettings(fromMenu) {
   const seg = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button data-${name}="${v}" class="${cur === v ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
   panel(`<h2>⚙️ Ajustes</h2>
   <h3>Dirección</h3>${seg('steer', [['botones', '◀ ▶ Botones'], ['volante', 'Volante deslizante'], ['inclinar', 'Inclinar celular']], s.settings.steer)}
+  ${s.settings.steer === 'inclinar' ? `<p>Sostené el celular como un volante y giralo. Tocá 🎯 para centrarlo cuando quieras.</p><h3>Sensibilidad del volante</h3>${seg('sens', [['0.7', 'Suave'], ['1', 'Normal'], ['1.4', 'Rápida']], String(s.settings.sens))}` : ''}
   <h3>Calidad gráfica</h3>${seg('q', [['bajo', 'Baja'], ['medio', 'Media (iPhone 11)'], ['alto', 'Alta']], s.settings.quality)}<p>La calidad se aplica al reiniciar la página.</p>
   <h3>Volumen</h3>${seg('vol', [['0', 'Mudo'], ['0.4', 'Bajo'], ['0.8', 'Normal'], ['1.2', 'Alto']], String(s.settings.sound))}
   <h3>Partida</h3><div class="row"><button class="danger" id="wipe">Borrar partida guardada</button></div>`);
-  document.querySelectorAll('[data-steer]').forEach(b => b.onclick = () => { s.settings.steer = b.dataset.steer; setSteerMode(s.settings.steer); G.save(); showSettings(fromMenu); });
+  document.querySelectorAll('[data-steer]').forEach(b => b.onclick = () => { if (b.dataset.steer === 'inclinar') requestTiltPermission(); s.settings.steer = b.dataset.steer; setSteerMode(s.settings.steer); G.save(); showSettings(fromMenu); });
+  document.querySelectorAll('[data-sens]').forEach(b => b.onclick = () => { s.settings.sens = +b.dataset.sens; tilt.sens = s.settings.sens; G.save(); showSettings(fromMenu); });
   document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { s.settings.quality = b.dataset.q; G.save(); showSettings(fromMenu); });
   document.querySelectorAll('[data-vol]').forEach(b => b.onclick = () => { s.settings.sound = +b.dataset.vol; if (audio) audio.master.gain.value = s.settings.sound; G.save(); showSettings(fromMenu); });
   $('wipe').onclick = () => { $('wipe').outerHTML = '<button class="danger" id="wipe2">Tocá de nuevo para confirmar el borrado</button>'; $('wipe2').onclick = () => { G.wipe(); location.reload(); }; };
@@ -469,6 +511,10 @@ function updateSky(info) {
   sky.material.uniforms.top.value.copy(tmpC); sky.material.uniforms.hor.value.copy(tmpC2);
   sky.material.uniforms.sunDir.value.copy(dir);
   sky.material.uniforms.sunCol.value.set(moon ? 0x8899bb : 0xfff0c0).multiplyScalar(moon ? 0.6 : (1 - rainy));
+  const U = sky.material.uniforms;
+  U.uTime.value = world.time.value;
+  U.uCloud.value = lerp(U.uCloud.value, sim.weather === 'despejado' ? 0.28 : sim.weather === 'nublado' ? 0.62 : 0.85, 0.01);
+  U.uCloudCol.value.setRGB(1, 0.98, 0.95).lerp(tmpC.set(0x8a929c), rainy * 0.8).lerp(tmpC.set(0xf4a070), dusk * (1 - night) * 0.6).multiplyScalar(1 - night * 0.88);
   scene.fog.color.copy(tmpC2);
   const fogFar = (st().settings.quality === 'bajo' ? 2200 : 3300) * (1 - rainy * 0.55);
   scene.fog.far = lerp(scene.fog.far, fogFar, 0.02); scene.fog.near = 120 + (1 - rainy) * 180;
@@ -548,6 +594,9 @@ function loop(t) {
   updateSky(info);
   updateCamera(dt);
   if (audio) audio.update(truck.rpm, input.throttle, Math.abs(truck.v) * 3.6, truck.surface, sim.horn, sim.weather === 'lluvia');
+  world.time.value += dt;
+  sim.envT = (sim.envT || 0) - dt;
+  if (sim.envT <= 0) { sim.envT = 20; updateEnv(); }
   renderer.render(scene, camera);
 }
 
@@ -650,5 +699,7 @@ function saveNow() { const s = st(); if (!truck) return; s.x = truck.x; s.z = tr
 window.addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); if (audio) audio.ctx.suspend(); } else if (audio && running) audio.ctx.resume(); });
 
+window.__rdsInput = input;
 window.__rds = { stop() { running = false; }, info() { return renderer.info.render; }, get truck() { return truck; }, teleport, G, sim, CITY, get camMode() { return camMode; }, set camMode(v) { camMode = v; } };
+try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { }
 boot().catch(e => { console.error(e); $('loadmsg').textContent = 'Error: ' + e.message; });

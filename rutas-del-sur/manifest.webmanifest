@@ -2,6 +2,8 @@
   "name": "Rutas del Sur — Simulador de camiones",
   "short_name": "Rutas del Sur",
   "start_url": "./index.html",
+  "scope": "./",
+  "id": "./",
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#0d1b2a",

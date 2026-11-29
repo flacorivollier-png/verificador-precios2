@@ -59,7 +59,14 @@ function makeTextures() {
     g.fillStyle = '#ffd27a'; g.fillRect(16, 18, 32, 30);
   });
   const concrete = canvasTex(64, 64, (g, w, h) => speckle(g, w, h, '#a9a9a6', 600, 0.2));
-  return { asf, auto, rip, win, winE, concrete };
+  const detail = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+    const r = rand(99);
+    for (let i = 0; i < 9000; i++) { const v = (r() * 90 + 85) | 0; g.fillStyle = `rgba(${v},${v},${v},0.55)`; g.fillRect(r() * w, r() * h, 1 + r() * 2.5, 1 + r() * 4); }
+    for (let i = 0; i < 300; i++) { const v = (r() * 60 + 60) | 0; g.fillStyle = `rgba(${v},${v - 4},${v - 10},0.35)`; g.beginPath(); g.arc(r() * w, r() * h, 2 + r() * 7, 0, 7); g.fill(); }
+  });
+  detail.colorSpace = THREE.NoColorSpace;
+  return { asf, auto, rip, win, winE, concrete, detail };
 }
 
 // ---------------- geometrías combinadas ----------------
@@ -116,6 +123,7 @@ function protoGeos() {
   P.turbine = merge(tb);
   P.pump = merge([colored(new THREE.BoxGeometry(0.1, 0.5, 0.08), 0x444444, M(0, 0.25)), colored(new THREE.BoxGeometry(0.8, 0.07, 0.07), 0x2b2b2b, M(0, 0.5, 0, 1, 1, 1, 0, 0.15)), colored(new THREE.BoxGeometry(0.12, 0.2, 0.09), 0xd23a1a, M(0.38, 0.5))]);
   P.poste = merge([colored(new THREE.CylinderGeometry(0.02, 0.025, 1, 4), 0x6d5a43, M(0, 0.5)), colored(new THREE.BoxGeometry(0.25, 0.015, 0.015), 0x6d5a43, M(0, 0.9))]);
+  P.delin = merge([colored(new THREE.BoxGeometry(0.12, 1.1, 0.12), 0xf2f2f2, M(0, 0.55)), colored(new THREE.BoxGeometry(0.13, 0.18, 0.13), 0x151515, M(0, 0.85)), colored(new THREE.BoxGeometry(0.14, 0.08, 0.14), 0xffb000, M(0, 0.98))]);
   P.house = (() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); return g; })();
   P.roof = merge([colored(new THREE.ConeGeometry(0.75, 0.45, 4), 0xffffff, M(0, 1.2, 0, 1, 1, 1, Math.PI / 4))]);
   return P;
@@ -142,6 +150,30 @@ export function initWorld(scene, quality) {
   world.tex = T;
   const mats = world.mats;
   mats.terrain = new THREE.MeshLambertMaterial({ vertexColors: true });
+  world.time = { value: 0 };
+  // textura de detalle en coordenadas de mundo (pasto, piedras, tierra)
+  mats.terrain.onBeforeCompile = (sh) => {
+    sh.uniforms.tDetail = { value: T.detail };
+    sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform sampler2D tDetail; varying vec3 vWP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float dd = length(vWP - cameraPosition);
+      float d1 = texture2D(tDetail, vWP.xz * 0.21).r;
+      float d2 = texture2D(tDetail, vWP.xz * 0.031).r;
+      float d3 = texture2D(tDetail, vWP.xz * 0.0043).r;
+      float near = 1.0 - smoothstep(30.0, 160.0, dd);
+      diffuseColor.rgb *= mix(1.0, 0.55 + d1 * 0.9, near * 0.85) * (0.7 + d2 * 0.6) * (0.82 + d3 * 0.36);`);
+  };
+  const waterWaves = (sh) => {
+    sh.uniforms.uTime = world.time;
+    sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform float uTime; varying vec3 vWP;\n' + sh.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      vec2 q = vWP.xz;
+      vec3 wn = vec3(
+        sin(q.x * 0.35 + uTime * 1.3) * 0.5 + sin(q.x * 1.1 - q.y * 0.7 + uTime * 2.1) * 0.3 + sin((q.x + q.y) * 2.3 + uTime * 3.0) * 0.12,
+        6.0,
+        cos(q.y * 0.4 + uTime * 1.1) * 0.5 + sin(q.y * 1.3 + q.x * 0.5 - uTime * 1.7) * 0.3 + cos((q.x - q.y) * 2.1 - uTime * 2.6) * 0.12);
+      normal = normalize((viewMatrix * vec4(normalize(wn), 0.0)).xyz);`);
+  };
   mats.far = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 8 });
   world.farUniform = { value: new THREE.Vector2() };
   mats.far.onBeforeCompile = (sh) => {
@@ -159,6 +191,8 @@ export function initWorld(scene, quality) {
   mats.riverWater = new THREE.MeshPhongMaterial({ color: 0x6b6a4a, shininess: 60, specular: 0x667766, transparent: true, opacity: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   mats.lakeWater = new THREE.MeshPhongMaterial({ color: 0x3b7fa6, shininess: 90, specular: 0x99bbdd, transparent: true, opacity: 0.9 });
   mats.veg = new THREE.MeshLambertMaterial({ vertexColors: true });
+  for (const k of ['water', 'riverWater', 'lakeWater']) { mats[k].onBeforeCompile = waterWaves; mats[k].shininess = 140; }
+  mats.water.specular.set(0xcfe4ff); mats.lakeWater.specular.set(0xcfe4ff); mats.riverWater.specular.set(0x9aa890);
   mats.building = new THREE.MeshLambertMaterial({ map: T.win, emissiveMap: T.winE, emissive: 0xffffff, emissiveIntensity: 0 });
   mats.plain = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mats.plaza = new THREE.MeshLambertMaterial({ color: 0x5a5a5c, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
@@ -865,6 +899,7 @@ const SCENERY = {
 };
 const WIND = [CITY.comodoro, CITY.madryn, CITY.bahiablanca, CITY.riogallegos, CITY.caletaolivia, CITY.pico];
 const OIL = [CITY.comodoro, CITY.caletaolivia, CITY.lasheras, CITY.pico, CITY.cutralco, CITY.catriel, CITY.neuquen, CITY.malargue, CITY.veinticincomayo];
+function sc_est(type) { return { conifer: 6, lenga: 5, selva: 7, eucalipto: 5, quebracho: 4, alamo: 3, palm: 4 }[type] || 2; }
 function* buildScenery(ch, x0, z0, H, infos, N, step) {
   const q = world.quality;
   const dens = q === 'bajo' ? 0.35 : q === 'alto' ? 1.2 : 0.6;
@@ -894,6 +929,8 @@ function* buildScenery(ch, x0, z0, H, infos, N, step) {
       const fx = u * (N - 1) - gi, fz = v * (N - 1) - gj;
       const h00 = H[gj * N + gi], h10 = H[gj * N + gi + 1], h01 = H[(gj + 1) * N + gi], h11 = H[(gj + 1) * N + gi + 1];
       const y = fx + fz <= 1 ? h00 + (h10 - h00) * fx + (h01 - h00) * fz : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
+      const nr = nearestRoad(x, z, 60, {});
+      if (nr.e && nr.d < nr.e.halfW + (type === 'turbine' ? 45 : type === 'coiron' || type === 'cow' ? 5 : 3.5 + sc_est(type))) continue;
       const nc = natural(x, z, {});
       if (nc.cityD < nc.city.r * 1.25) continue;
       if (nc.lake && nc.lakeD > -0.3) continue;
@@ -928,11 +965,28 @@ function* buildScenery(ch, x0, z0, H, infos, N, step) {
     posts.push(dummy.matrix.clone());
   });
   if (posts.length) out.push(['poste', posts]);
+  const delin = [];
+  roadsNear(x0 + CHUNK / 2, z0 + CHUNK / 2, CHUNK * 0.75, (E, i) => {
+    if (i % 8 !== 3 || E.flags[i] || E.type === 'balsa') return;
+    const p = E.pts[i]; if (p[0] < x0 || p[0] >= x0 + CHUNK || p[1] < z0 || p[1] >= z0 + CHUNK) return;
+    const q2 = E.pts[i - 1]; const tx = p[0] - q2[0], tz = p[1] - q2[1]; const l = Math.hypot(tx, tz);
+    for (const sd of [1, -1]) {
+      const x = p[0] + (-tz / l) * (E.halfW + 1.6) * sd, z = p[1] + (tx / l) * (E.halfW + 1.6) * sd;
+      const nc = natural(x, z, {}); if (nc.cityD < nc.city.r * 1.1) return;
+      dummy.position.set(x, E.h[i] - 0.1, z); dummy.rotation.set(0, Math.atan2(tx, tz), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+      delin.push(dummy.matrix.clone());
+    }
+  });
+  if (delin.length) out.push(['delin', delin]);
   yield;
   for (const [type, mats] of out) {
     const im = new THREE.InstancedMesh(world.proto[type], world.mats.veg, mats.length);
     im.userData.shared = true;
     mats.forEach((m, i) => im.setMatrixAt(i, m));
+    if (type !== 'cow' && type !== 'vid' && type !== 'turbine' && type !== 'pump' && type !== 'poste' && type !== 'delin') {
+      const c = new THREE.Color();
+      mats.forEach((m, i) => { const k = 0.78 + r() * 0.4; c.setRGB(k * (0.94 + r() * 0.12), k * (0.94 + r() * 0.12), k * (0.9 + r() * 0.1)); im.setColorAt(i, c); });
+    }
     if (type === 'cow') { const c = new THREE.Color(); mats.forEach((m, i) => im.setColorAt(i, c.set(r() < 0.5 ? 0xffffff : r() < 0.5 ? 0x222222 : 0xd9b38c))); }
     im.castShadow = world.quality === 'alto' && type !== 'coiron';
     ch.group.add(im);

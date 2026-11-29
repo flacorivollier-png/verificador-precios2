@@ -16,16 +16,21 @@ function wheel(r, w, mat, rim) {
   return g;
 }
 const tireMat = new THREE.MeshLambertMaterial({ color: 0x1b1b1b });
-const rimMat = new THREE.MeshLambertMaterial({ color: 0xb8b8b8 });
+const rimMat = new THREE.MeshStandardMaterial({ color: 0xc8c8c8, metalness: 0.9, roughness: 0.35 });
 const darkMat = new THREE.MeshLambertMaterial({ color: 0x2a2a2c });
-const chromeMat = new THREE.MeshPhongMaterial({ color: 0xdddddd, shininess: 90, specular: 0xffffff });
-const glassMat = new THREE.MeshPhongMaterial({ color: 0x1c2a38, shininess: 100, specular: 0x8899aa, transparent: true, opacity: 0.55 });
+const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, metalness: 1, roughness: 0.18 });
+const glassMat = new THREE.MeshStandardMaterial({ color: 0x0e1822, metalness: 0.2, roughness: 0.05, transparent: true, opacity: 0.7 });
+// reflejos del cielo para pintura, cromados y vidrios
+const paints = new Set();
+export function setTruckEnv(env) { for (const m of [chromeMat, glassMat, rimMat, ...paints]) { const first = !m.envMap; m.envMap = env; if (first) m.needsUpdate = true; } truckEnv = env; }
+let truckEnv = null;
 export const headMat = new THREE.MeshBasicMaterial({ color: 0xfff6d0 });
 export const tailMat = new THREE.MeshBasicMaterial({ color: 0x661010 });
 
 export function buildTractor(color, modelId) {
   const g = new THREE.Group();
-  const paint = new THREE.MeshPhongMaterial({ color, shininess: 60, specular: 0x666666 });
+  const paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.35, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, envMap: truckEnv });
+  paints.add(paint);
   g.userData.paint = paint;
   const tall = modelId === 'halcon' ? 0 : 0.35;
   g.add(box(7.2, 0.35, 1.0, darkMat, 2.0, 0.95, 0));

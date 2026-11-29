@@ -9,22 +9,56 @@ export { $ };
 // ---------------- entrada ----------------
 export const input = { throttle: 0, brake: 0, steer: 0, handbrake: false, camDX: 0, camDY: 0, camActive: false };
 const keys = {};
-let steerTouch = null, tiltSteer = 0, mode = 'botones';
+let steerTouch = null, mode = 'botones';
 export function setSteerMode(m) {
   mode = m;
   $('steerZone').classList.toggle('hidden', m !== 'volante');
   $('steerBtns').classList.toggle('hidden', m !== 'botones');
-  if (m === 'inclinar') requestTilt();
+  $('bCenter').classList.toggle('hidden', m !== 'inclinar');
+  if (m === 'inclinar') { tilt.neutral = null; startTilt(); }
 }
-function requestTilt() {
-  const D = window.DeviceOrientationEvent;
-  const go = () => window.addEventListener('deviceorientation', (e) => {
-    const land = Math.abs(window.orientation || (screen.orientation && screen.orientation.angle) || 0) === 90;
-    const ang = land ? (e.beta || 0) * Math.sign((window.orientation || (screen.orientation && screen.orientation.angle) || 90) === 90 ? 1 : -1) : (e.gamma || 0);
-    tiltSteer = clamp(ang / 28, -1, 1);
-  });
-  if (D && typeof D.requestPermission === 'function') D.requestPermission().then(r => { if (r === 'granted') go(); else toast('Sin permiso para el giroscopio', 'bad'); }).catch(() => toast('Tocá "Inclinar" de nuevo para dar permiso', 'bad'));
-  else go();
+// ---- dirección por inclinación (acelerómetro: el celular como volante) ----
+export const tilt = { on: false, granted: null, neutral: null, raw: null, angle: 0, sens: 1, last: 0 };
+function screenAngle() {
+  const a = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+  return a * Math.PI / 180;
+}
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+  const a = screenAngle();
+  // vector de gravedad en coordenadas de pantalla
+  const sx = g.x * Math.cos(a) - g.y * Math.sin(a), sy = g.x * Math.sin(a) + g.y * Math.cos(a);
+  if (Math.hypot(sx, sy) < 2.5) return; // celular casi acostado: no hay referencia
+  const ang = Math.atan2(sx, sy);
+  tilt.raw = ang; tilt.last = performance.now();
+  if (tilt.neutral === null) tilt.neutral = ang;
+  let d = ang - tilt.neutral; d = Math.atan2(Math.sin(d), Math.cos(d));
+  tilt.angle = d;
+}
+// Debe llamarse desde un toque (iOS pide permiso sólo así)
+export function requestTiltPermission() {
+  const D = window.DeviceMotionEvent;
+  if (D && typeof D.requestPermission === 'function') {
+    return D.requestPermission().then(r => { tilt.granted = r !== 'denied'; if (tilt.granted) startTilt(); else toast('Sin permiso de movimiento. En iPhone: Ajustes › Safari › Movimiento y orientación.', 'bad', 6000); return tilt.granted; })
+      .catch(() => { tilt.granted = false; return false; });
+  }
+  tilt.granted = true; startTilt(); return Promise.resolve(true);
+}
+export function needsTiltPermission() { const D = window.DeviceMotionEvent; return !!(D && typeof D.requestPermission === 'function') && tilt.granted !== true; }
+function startTilt() {
+  if (tilt.on) return;
+  if (needsTiltPermission()) return;
+  tilt.on = true; window.addEventListener('devicemotion', onMotion);
+  setTimeout(() => { if (mode === 'inclinar' && !tilt.last) toast('No llegan datos del acelerómetro en este navegador. Usá los botones ◀ ▶.', 'bad', 6000); }, 2500);
+}
+export function centerTilt() { if (tilt.raw !== null) { tilt.neutral = tilt.raw; tilt.angle = 0; } toast('Volante centrado', '', 1200); }
+function tiltSteer() {
+  // ±30° de giro = volante a fondo; pequeña zona muerta; curva suave
+  const dz = 0.035, full = 0.52 / (tilt.sens || 1);
+  let v = tilt.angle;
+  const s = Math.sign(v); v = Math.max(0, Math.abs(v) - dz) / (full - dz);
+  v = Math.min(1, v); v = v * (0.55 + 0.45 * v);
+  return -s * v;
 }
 function holdBtn(el, on, off) {
   const down = (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (_) { } el.classList.add('pressed'); on(); };
@@ -39,6 +73,7 @@ export function initInput(cb) {
   holdBtn($('bRight'), () => rightHeld = true, () => rightHeld = false);
   const tap = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
   tap('bGear', cb.gear); tap('bCam', cb.camera); tap('bLights', cb.lights); tap('bMap', cb.map); tap('bMenu', cb.menu);
+  tap('bCenter', centerTilt);
   tap('bHand', () => { input.handbrake = !input.handbrake; $('bHand').classList.toggle('on', input.handbrake); });
   holdBtn($('bHorn'), () => cb.horn(true), () => cb.horn(false));
   // volante deslizante
@@ -72,7 +107,7 @@ export function pollInput(dt) {
   if (keys.Space) input.brake = 1;
   let target = 0;
   if (mode === 'volante') target = input.steerRaw || 0;
-  else if (mode === 'inclinar') target = tiltSteer;
+  else if (mode === 'inclinar') target = tiltSteer();
   if (leftHeld || kL) target = -1; else if (rightHeld || kR) target = 1;
   const rate = (mode === 'botones' || kL || kR) ? 2.2 : 12;
   if (mode === 'botones' || kL || kR || leftHeld || rightHeld) {
