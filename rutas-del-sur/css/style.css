@@ -75,7 +75,7 @@ button.small { width: 46px; height: 46px; padding: 0; font-size: 18px; backgroun
 #sideBtns button.on, #bHand.on { background: var(--acc); color: #000; }
 button.pressed { background: rgba(255, 255, 255, 0.45) !important; }
 
-#panel { position: fixed; inset: 0; z-index: 42; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; padding: calc(10px + var(--st)) calc(10px + var(--sr)) calc(10px + var(--sb)) calc(10px + var(--sl)); }
+#panel { position: fixed; inset: 0; z-index: 55; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; padding: calc(10px + var(--st)) calc(10px + var(--sr)) calc(10px + var(--sb)) calc(10px + var(--sl)); }
 #panelBox { position: relative; background: var(--panel); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 18px; width: min(760px, 100%); max-height: 100%; overflow: auto; padding: 16px; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 #panelBody { touch-action: pan-y; }
 #panelClose { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; padding: 0; z-index: 2; }

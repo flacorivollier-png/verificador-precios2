@@ -23,10 +23,11 @@ async function boot() {
   setLoad(0.05, 'Generando el relieve de Argentina…'); await frame();
   buildRaster(); setLoad(0.3, 'Trazando más de 28.000 km de rutas reales…'); await frame();
   buildNetwork(); setLoad(0.55, 'Construyendo puentes, ciudades y paradores…'); await frame();
-  const saved = G.load();
-  const quality = saved ? saved.settings.quality : (/iPhone|Android/.test(navigator.userAgent) ? 'medio' : 'alto');
+  let saved0 = null; try { saved0 = JSON.parse(localStorage.getItem('rutas_del_sur_v1') || 'null'); } catch (e) { }
+  const quality = saved0 && saved0.settings ? saved0.settings.quality : (/iPhone|Android/.test(navigator.userAgent) ? 'medio' : 'alto');
   initRenderer(quality);
   initWorld(scene, quality);
+  const saved = G.load();
   setLoad(0.7, 'Listo'); await frame();
   bigmap = new BigMap(onMapCity);
   initPanel();
@@ -693,7 +694,7 @@ function step(dt, info) {
   if (sim.mmT <= 0) { sim.mmT = 0.1; drawMinimap(truck, sim.routeSet, gpsTarget()); }
   // guardado
   sim.saveT += dt;
-  if (sim.saveT > 20) { sim.saveT = 0; saveNow(); }
+  if (sim.saveT > 10) { sim.saveT = 0; saveNow(); }
 }
 function saveNow() { const s = st(); if (!truck) return; s.x = truck.x; s.z = truck.z; s.th = truck.th; G.save(); }
 window.addEventListener('pagehide', saveNow);

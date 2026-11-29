@@ -8,10 +8,11 @@ const SAVE_KEY = 'rutas_del_sur_v1';
 
 export function newState() {
   const c = CITY.ushuaia;
+  const d = c.depot || { x: c.x, z: c.z, ang: 0 };
   return {
     v: 1, money: 2500000, debt: 0, truckId: 'halcon', owned: ['halcon'], color: TRUCKS[0].color,
     fuel: 320, damage: 0, awake: 1.5, time: 7.5 * 60, // minutos de juego desde el día 1 00:00
-    x: c.depot.x, z: c.depot.z, th: c.depot.ang + Math.PI, job: null, gps: null,
+    x: d.x, z: d.z, th: d.ang + Math.PI, job: null, gps: null,
     stats: { km: 0, jobs: 0, fines: 0, earned: 0, late: 0 }, visited: ['ushuaia'],
     settings: { quality: 'medio', steer: 'botones', sound: 0.8, sens: 1 },
     lastDay: 1, tips: {},
@@ -28,8 +29,8 @@ export function load() {
     const s = localStorage.getItem(SAVE_KEY); if (!s) return null;
     const o = JSON.parse(s); if (!o || o.v !== 1) return null;
     const base = newState();
-    return { ...base, ...o, stats: { ...base.stats, ...o.stats }, settings: { ...base.settings, ...o.settings }, tips: o.tips || {} };
-  } catch (e) { return null; }
+    return { ...base, ...o, stats: { ...base.stats, ...o.stats }, settings: { ...base.settings, ...o.settings }, tips: o.tips || {}, visited: o.visited || base.visited };
+  } catch (e) { console.error('No se pudo leer la partida', e); return null; }
 }
 export function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
 export function wipe() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
