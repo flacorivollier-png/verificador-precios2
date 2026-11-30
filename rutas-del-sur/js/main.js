@@ -40,9 +40,9 @@ async function boot() {
   const askTilt = (s) => { if (s && s.settings && s.settings.steer === 'inclinar' && needsTiltPermission()) requestTiltPermission(); };
   $('btnContinue').onclick = () => { const s = G.load(); askTilt(s); startGame(s); };
   $('btnNew').onclick = () => {
-    if (!G.hasSave()) return startGame(null);
+    if (!G.hasSave()) return chooseStart();
     panel(`<h2>Nueva partida</h2><p>Ya tenés una partida guardada. Si empezás de nuevo, se pierde.</p><div class="row"><button class="danger" id="newYes">Empezar de cero</button><button id="newNo">Volver</button></div>`);
-    $('newYes').onclick = () => { askTilt(G.load()); closePanel(); startGame(null); };
+    $('newYes').onclick = () => { askTilt(G.load()); chooseStart(); };
     $('newNo').onclick = closePanel;
   };
   const labels = { botones: 'Dirección: ◀ ▶ botones', inclinar: 'Dirección: 📱 inclinar el celular', volante: 'Dirección: volante deslizante' };
@@ -172,9 +172,9 @@ function ensureAudio() {
 }
 
 // ---------------- partida ----------------
-async function startGame(s) {
+async function startGame(s, startId) {
   ensureAudio();
-  G.setState(s || G.newState());
+  G.setState(s || G.newState(startId));
   const S0 = st();
   if (sim.steerPref) S0.settings.steer = sim.steerPref;
   $('menu').classList.add('hidden');
@@ -195,7 +195,9 @@ async function startGame(s) {
   camSmoothTh = truck.th; sim.snapCam = true;
   if (!S0.tips.start) {
     S0.tips.start = true;
-    setTimeout(() => toast('🇦🇷 Bienvenido a <b>Ushuaia</b>, el fin del mundo. Estás en el <b>Centro de Cargas</b>: tocá <b>Ver cargas</b> para tomar tu primer flete.', 'big', 9000), 600);
+    const sc = CITY[S0.start || 'ushuaia'];
+    const extra = sc.id === 'ushuaia' ? ', el fin del mundo' : sc.id === 'laquiaca' ? ', en la frontera norte' : ' (' + sc.prov + ')';
+    setTimeout(() => toast(`🇦🇷 Bienvenido a <b>${sc.name}</b>${extra}. Estás en el <b>Centro de Cargas</b>: tocá <b>Ver cargas</b> para tomar tu primer flete.`, 'big', 9000), 600);
     setTimeout(() => toast('Recordá: en ruta las <b>luces bajas son obligatorias</b> 💡', '', 7000), 9000);
   }
   sim.gpsT = 0;
@@ -219,6 +221,31 @@ async function teleport(x, z, th, msg) {
   await preload(x, z, msg || 'Viajando…');
   truck.place(x, z, th);
   fade(false);
+}
+
+// ---------------- elegir ciudad de salida ----------------
+const START_PICKS = ['ushuaia', 'riogallegos', 'elcalafate', 'comodoro', 'bariloche', 'neuquen', 'bahiablanca', 'mardelplata', 'caba', 'rosario', 'cordoba', 'mendoza', 'sanjuan', 'tucuman', 'salta', 'jujuy', 'laquiaca', 'corrientes', 'posadas', 'iguazu'];
+function chooseStart() {
+  const cities = CITY_LIST.filter(c => c.type === 'c').sort((a, b) => a.prov.localeCompare(b.prov) || b.pop - a.pop);
+  const item = (c) => `<button class="item startc" data-c="${c.id}" style="width:100%;text-align:left"><div><div class="t">${c.name}</div><div class="d">${c.prov} · ${c.elev.toLocaleString('es-AR')} m · ${c.pop >= 1000 ? (c.pop / 1000).toFixed(1) + ' M' : Math.round(c.pop) + ' mil'} hab.</div></div></button>`;
+  panel(`<h2>¿Desde dónde arrancás?</h2>
+    <p>Elegí la ciudad donde empieza tu camión. Desde ahí tomás tu primer flete.</p>
+    <h3>Sugeridas</h3><div class="row">${START_PICKS.map(id => `<button class="startc" data-c="${id}">${CITY[id].name.replace(/\s*\(.*\)/, '').replace('San Carlos de ', '').replace('San Salvador de ', '').replace('San Miguel de ', '')}</button>`).join('')}</div>
+    <h3>Buscar</h3><input id="startSearch" placeholder="Escribí una ciudad o provincia…" autocomplete="off" style="width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.08);color:inherit;font:inherit;font-size:16px">
+    <div class="list" id="startList" style="margin-top:8px"></div>
+    <div class="row"><button id="startRandom">🎲 Una ciudad al azar</button></div>`);
+  const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const render = () => {
+    const q = norm($('startSearch').value.trim());
+    const list = q ? cities.filter(c => norm(c.name + ' ' + c.prov).includes(q)).slice(0, 40) : [];
+    $('startList').innerHTML = list.map(item).join('') || (q ? '<p>No encontré esa ciudad.</p>' : '');
+    bind();
+  };
+  const bind = () => document.querySelectorAll('.startc').forEach(b => b.onclick = () => { closePanel(); startGame(null, b.dataset.c); });
+  $('startSearch').addEventListener('input', render);
+  $('startSearch').addEventListener('pointerdown', (e) => e.stopPropagation());
+  $('startRandom').onclick = () => { const c = cities[(Math.random() * cities.length) | 0]; closePanel(); startGame(null, c.id); };
+  bind();
 }
 
 // ---------------- controles del juego ----------------

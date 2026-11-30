@@ -133,3 +133,6 @@ button.pressed { background: rgba(255, 255, 255, 0.45) !important; }
 /* vista de cabina: el tablero del camión reemplaza al velocímetro del HUD */
 body.cab #dash { display: none; }
 body.cab #pedals button, body.cab #steerBtns button { opacity: 0.55; }
+/* en los paneles se puede desplazar la lista tocando los botones y escribir en los campos */
+#panel button { touch-action: manipulation; }
+#panel input { -webkit-user-select: text; user-select: text; touch-action: manipulation; }

@@ -6,14 +6,14 @@ import { dijkstra, routeKm, edges, adj } from './network.js';
 export const TIME_SCALE = 1000 / S; // segundos de juego por segundo real (coherente con la escala)
 const SAVE_KEY = 'rutas_del_sur_v1';
 
-export function newState() {
-  const c = CITY.ushuaia;
+export function newState(startId = 'ushuaia') {
+  const c = CITY[startId] || CITY.ushuaia;
   const d = c.depot || { x: c.x, z: c.z, ang: 0 };
   return {
     v: 1, money: 2500000, debt: 0, truckId: 'halcon', owned: ['halcon'], color: TRUCKS[0].color,
     fuel: 320, damage: 0, awake: 1.5, time: 7.5 * 60, // minutos de juego desde el día 1 00:00
     x: d.x, z: d.z, th: d.ang + Math.PI, job: null, gps: null,
-    stats: { km: 0, jobs: 0, fines: 0, earned: 0, late: 0 }, visited: ['ushuaia'],
+    stats: { km: 0, jobs: 0, fines: 0, earned: 0, late: 0 }, visited: [c.id], start: c.id,
     settings: { quality: 'medio', steer: 'botones', sound: 0.8, sens: 1 },
     lastDay: 1, tips: {},
   };
