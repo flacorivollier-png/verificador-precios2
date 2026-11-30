@@ -47,9 +47,15 @@ export const CITY_LIST = Object.entries(CITIES).map(([id, c]) => {
   const p = proj(c[2], c[3]);
   const pop = c[5];
   const big = c[6] === 'c';
-  const r = big ? 16 + 9 * Math.log10(Math.max(1, pop)) : 14;
+  const r = big ? 34 + 29 * Math.log10(Math.max(1, pop)) : 14;
   return { id, name: c[0], prov: c[1], lat: c[2], lon: c[3], elev: c[4], pop, type: c[6], x: p.x, z: p.z, r };
 });
+// que ninguna ciudad se meta en la vecina
+for (const c of CITY_LIST) {
+  let dmin = 1e9;
+  for (const o of CITY_LIST) if (o !== c) dmin = Math.min(dmin, Math.hypot(o.x - c.x, o.z - c.z));
+  c.r = Math.max(12, Math.min(c.r, dmin * 0.42));
+}
 export const CITY = Object.fromEntries(CITY_LIST.map(c => [c.id, c]));
 
 // grilla de ciudades para búsquedas
