@@ -30,3 +30,4 @@ Es un juego independiente: no toca nada del verificador de precios.
 - Sin dependencias externas en tiempo de ejecución: Three.js r160 está incluido en `lib/` (licencia MIT en `lib/THREE-LICENSE`).
 - Escala horizontal 1:66 (15 m de juego por km real) y reloj del juego acelerado en la misma proporción, así un viaje real de 1 hora dura ~54 segundos.
 - El relieve se genera a partir de la altura real de las ciudades más la Cordillera, las sierras de Córdoba, Ventania y Tandilia. Las curvas de las rutas se generan según lo montañoso del terreno; el trazado general sigue el recorrido real entre localidades.
+- Cielo físico (modelo de Preetham, `lib/Sky.js` de los ejemplos de Three.js, licencia MIT) con nubes, iluminación PBR con reflejos del cielo, suelo con roca en las laderas, árboles y pasto con follaje pintado y movido por el viento.

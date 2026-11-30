@@ -1,8 +1,9 @@
 // Rutas del Sur — orquestación del juego.
 import * as THREE from 'three';
+import { Sky } from '../lib/Sky.js';
 import { buildRaster, CITY, CITY_LIST, natural, clamp, lerp, smooth, S, BIOME_INFO, fbm, rand } from './geo.js';
 import { buildNetwork, edges, adj, dijkstra, routeKm, STEP, LIMITS } from './network.js';
-import { initWorld, updateWorld, world, groundAt, setNight, loadedAround, CHUNK } from './world.js';
+import { initWorld, updateWorld, world, groundAt, setNight, loadedAround, CHUNK, updateGrass } from './world.js';
 import { Truck, headMat, setTruckEnv } from './truck.js';
 import { Traffic } from './traffic.js';
 import * as G from './game.js';
@@ -11,7 +12,7 @@ import { $, input, initInput, pollInput, toast, fade, panel, closePanel, panelOp
 const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 function setLoad(p, msg) { $('loadbar').style.width = (p * 100).toFixed(0) + '%'; if (msg) $('loadmsg').textContent = msg; }
 
-let renderer, scene, camera, sun, hemi, sky, stars, rainSys, headSpot, truck, traffic, bigmap;
+let renderer, scene, camera, sun, hemi, sky, physSky, stars, rainSys, headSpot, truck, traffic, bigmap;
 let camMode = 0, camYaw = 0, camPitch = 0.12, camSmoothTh = 0, lastDrag = 0;
 let running = false, paused = false;
 const sim = { route: null, routeSet: null, gpsT: 0, saveT: 0, mmT: 0, lastCity: null, fined: {}, police: {}, tollCd: {}, hitCd: 0, noFuelWarn: false, weather: 'despejado', weatherKey: '', windT: 0, lightsHint: 0, visitedT: 0, horn: false, fpsT: 0, frames: 0 };
@@ -68,7 +69,7 @@ function initRenderer(quality) {
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = quality !== 'bajo';
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = quality === 'bajo' ? 1.05 : 0.62;
   $('view').appendChild(renderer.domElement);
   scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xbcd8ee, 250, quality === 'bajo' ? 2200 : 3300);
@@ -76,14 +77,14 @@ function initRenderer(quality) {
   hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5a5238, 1.1); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
   sun.castShadow = quality !== 'bajo';
-  const sm = quality === 'alto' ? 2048 : 1024;
+  const sm = quality === 'alto' ? 4096 : 2048;
   sun.shadow.mapSize.set(sm, sm);
-  const sc = sun.shadow.camera; sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45; sc.near = 1; sc.far = 400;
+  const sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 500;
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.4;
   scene.add(sun); scene.add(sun.target);
   // cielo
   const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
+    side: THREE.BackSide, depthWrite: false, fog: false, transparent: true,
     uniforms: { top: { value: new THREE.Color(0x3f7fd6) }, hor: { value: new THREE.Color(0xbcd8ee) }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0xfff3c4) }, uTime: { value: 0 }, uCloud: { value: 0.45 }, uCloudCol: { value: new THREE.Color(0xffffff) } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunDir; uniform vec3 sunCol; uniform float uTime; uniform float uCloud; uniform vec3 uCloudCol; varying vec3 vP;
@@ -91,22 +92,22 @@ function initRenderer(quality) {
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hh(i), hh(i+vec2(1,0)), f.x), mix(hh(i+vec2(0,1)), hh(i+vec2(1,1)), f.x), f.y); }
       float fb(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += vn(p) * a; p = p * 2.03 + 7.1; a *= 0.5; } return s; }
       void main(){
-        vec3 d = normalize(vP); float h = max(d.y, 0.0);
-        vec3 c = mix(hor, top, pow(h, 0.55)); if (d.y < 0.0) c = hor;
+        vec3 d = normalize(vP);
         float s = max(dot(d, normalize(sunDir)), 0.0);
-        c += sunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.25);
-        if (d.y > 0.01) {
-          vec2 uv = d.xz / (d.y + 0.08) * 1.4 + vec2(uTime * 0.012, uTime * 0.004);
-          float n = fb(uv);
-          float cov = smoothstep(1.0 - uCloud, 1.0 - uCloud + 0.28, n);
-          float shade = 0.72 + 0.28 * smoothstep(0.3, 0.9, fb(uv * 1.7 + 3.0));
-          vec3 cc = uCloudCol * shade + sunCol * pow(s, 6.0) * 0.4;
-          c = mix(c, cc, cov * smoothstep(0.01, 0.18, d.y) * 0.95);
-        }
-        gl_FragColor = vec4(c, 1.0);
+        if (d.y <= 0.01) discard;
+        vec2 uv = d.xz / (d.y + 0.08) * 1.4 + vec2(uTime * 0.012, uTime * 0.004);
+        float n = fb(uv);
+        float cov = smoothstep(1.0 - uCloud, 1.0 - uCloud + 0.3, n);
+        float dens = smoothstep(0.3, 0.95, fb(uv * 1.7 + 3.0));
+        vec3 cc = uCloudCol * (0.62 + 0.38 * dens) + sunCol * pow(s, 5.0) * 0.6 * (1.0 - dens);
+        float a = cov * smoothstep(0.01, 0.2, d.y) * 0.96;
+        // horizonte brumoso
+        gl_FragColor = vec4(cc, a);
       }`,
   });
-  sky = new THREE.Mesh(new THREE.SphereGeometry(8000, 24, 12), skyMat); sky.renderOrder = -10; scene.add(sky);
+  sky = new THREE.Mesh(new THREE.SphereGeometry(7600, 24, 12), skyMat); sky.renderOrder = -9; scene.add(sky);
+  physSky = new Sky(); physSky.scale.setScalar(8000); physSky.renderOrder = -10; physSky.material.fog = false; scene.add(physSky);
+  const su = physSky.material.uniforms; su.turbidity.value = 3; su.rayleigh.value = 1.2; su.mieCoefficient.value = 0.004; su.mieDirectionalG.value = 0.82;
   const sp = new Float32Array(1500 * 3); const r = rand(3);
   for (let i = 0; i < 1500; i++) { const u = r() * 2 - 1, a = r() * 6.283, q = Math.sqrt(1 - u * u); sp.set([Math.cos(a) * q * 7000, Math.abs(u) * 7000, Math.sin(a) * q * 7000], i * 3); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
@@ -123,11 +124,12 @@ function initRenderer(quality) {
 // mapa de entorno (reflejos del cielo) para el camión, regenerado cada tanto
 let pmrem = null, envScene = null, envSky = null, envRT = null;
 function updateEnv() {
-  if (!pmrem) { pmrem = new THREE.PMREMGenerator(renderer); envScene = new THREE.Scene(); envSky = new THREE.Mesh(new THREE.SphereGeometry(100, 24, 12), sky.material); envScene.add(envSky);
+  if (!pmrem) { pmrem = new THREE.PMREMGenerator(renderer); envScene = new THREE.Scene(); envSky = new THREE.Mesh(physSky.geometry, physSky.material); envSky.scale.setScalar(90); envScene.add(envSky);
     const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a4636 })); ground.position.y = -8; envScene.add(ground); envScene.userData.ground = ground; }
   envScene.userData.ground.material.color.copy(scene.fog.color).multiplyScalar(0.45);
   const rt = pmrem.fromScene(envScene, 0.02);
   setTruckEnv(rt.texture);
+  if (st().settings.quality !== 'bajo') { scene.environment = rt.texture; }
   if (envRT) envRT.dispose(); envRT = rt;
 }
 function onResize() { if (!renderer) return; renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); checkRotate(); if (!$('mapScreen').classList.contains('hidden')) { bigmap.resize(); bigmap.draw(); } }
@@ -474,7 +476,7 @@ function onMapCity(c) {
 
 // ---------------- clima y día/noche ----------------
 const tmpC = new THREE.Color(), tmpC2 = new THREE.Color();
-const SKY = { dayTop: new THREE.Color(0x3a78d0), dayHor: new THREE.Color(0xc4dcef), setHor: new THREE.Color(0xf0a063), nightTop: new THREE.Color(0x040814), nightHor: new THREE.Color(0x0e1628), rainTop: new THREE.Color(0x58626e), rainHor: new THREE.Color(0x9aa3ab) };
+const SKY = { dayTop: new THREE.Color(0x3a78d0), dayHor: new THREE.Color(0xb6cde3), setHor: new THREE.Color(0xf0a063), nightTop: new THREE.Color(0x040814), nightHor: new THREE.Color(0x0e1628), rainTop: new THREE.Color(0x58626e), rainHor: new THREE.Color(0x9aa3ab) };
 function updateWeather(info) {
   const s = st();
   const blk = Math.floor(s.time / 360);
@@ -503,13 +505,18 @@ function updateSky(info) {
   if (moon) dir.set(-Math.cos(phi), Math.max(0.2, -sy * 0.8), 0.3 - Math.sin(phi) * -0.6).normalize();
   sun.position.copy(truck.mesh.position).addScaledVector(dir, 200);
   sun.target.position.copy(truck.mesh.position);
-  sun.intensity = moon ? 0.25 : (2.8 * (1 - night) * (1 - rainy * 0.6));
+  const lowQ = st().settings.quality === 'bajo';
+  const K = lowQ ? 1 : 1.75;
+  sun.intensity = (moon ? 0.25 : (2.8 * (1 - night) * (1 - rainy * 0.65))) * K;
+  const pu = physSky.material.uniforms;
+  pu.sunPosition.value.set(Math.cos(phi), sy, -Math.sin(phi) * 0.8 - 0.3);
+  pu.turbidity.value = 2.5 + rainy * 14; pu.rayleigh.value = 1.1 + dusk * 1.6 + rainy * 1.5; pu.mieCoefficient.value = 0.004 + rainy * 0.02;
   sun.color.setHSL(0.1, 0.6 * dusk + 0.1, 0.92 - dusk * 0.15);
   if (moon) sun.color.set(0x9fb6ff);
-  hemi.intensity = 0.18 + 1.0 * (1 - night) * (1 - rainy * 0.3);
+  hemi.intensity = lowQ ? 0.18 + 1.0 * (1 - night) * (1 - rainy * 0.3) : 0.08 + 0.35 * (1 - night);
   tmpC.copy(SKY.dayTop).lerp(SKY.rainTop, rainy).lerp(SKY.nightTop, night);
   tmpC2.copy(SKY.dayHor).lerp(SKY.setHor, dusk * (1 - night) * (1 - rainy)).lerp(SKY.rainHor, rainy * (1 - night)).lerp(SKY.nightHor, night);
-  sky.material.uniforms.top.value.copy(tmpC); sky.material.uniforms.hor.value.copy(tmpC2);
+
   sky.material.uniforms.sunDir.value.copy(dir);
   sky.material.uniforms.sunCol.value.set(moon ? 0x8899bb : 0xfff0c0).multiplyScalar(moon ? 0.6 : (1 - rainy));
   const U = sky.material.uniforms;
@@ -520,7 +527,7 @@ function updateSky(info) {
   const fogFar = (st().settings.quality === 'bajo' ? 2200 : 3300) * (1 - rainy * 0.55);
   scene.fog.far = lerp(scene.fog.far, fogFar, 0.02); scene.fog.near = 120 + (1 - rainy) * 180;
   stars.material.opacity = night * (1 - rainy);
-  sky.position.copy(camera.position); stars.position.copy(camera.position);
+  sky.position.copy(camera.position); stars.position.copy(camera.position); physSky.position.copy(camera.position);
   world.sea.position.x = Math.round(camera.position.x / 100) * 100; world.sea.position.z = Math.round(camera.position.z / 100) * 100;
   setNight(night);
   sim.night = night;
@@ -535,9 +542,12 @@ function updateSky(info) {
     for (let i = 0; i < a.length; i += 3) { a[i + 1] -= fall; if (snow) a[i] += Math.sin(a[i + 1] + i) * 0.02; if (a[i + 1] < -5) a[i + 1] += 40; }
     pos.needsUpdate = true; rainSys.position.set(camera.position.x, camera.position.y - 10, camera.position.z);
   }
+  // asfalto mojado: más reflejo del cielo
+  const wr = wet && sim.weather === 'lluvia' ? 0.28 : 0.82;
+  for (const k of ['asfalto', 'autopista', 'street']) { const m = world.mats[k]; if (m && m.roughness !== undefined) m.roughness = lerp(m.roughness, wr, 0.01); }
   // luces del camión
   headMat.color.set(truck.lights ? 0xffffff : 0x888877);
-  headSpot.intensity = truck.lights ? 60 + night * 900 : 0;
+  headSpot.intensity = (truck.lights ? 60 + night * 900 : 0) * (st().settings.quality === 'bajo' ? 1 : 1.6);
   const f = new THREE.Vector3(Math.cos(truck.th), 0, Math.sin(truck.th));
   headSpot.position.copy(truck.mesh.position).addScaledVector(f, 6).add(new THREE.Vector3(0, 1.4, 0));
   headSpot.target.position.copy(truck.mesh.position).addScaledVector(f, 40);
@@ -592,13 +602,14 @@ function loop(t) {
   else { truck.v *= Math.exp(-dt * 3); }
   if (!loadedAround(truck.x, truck.z)) { truck.v *= 0.9; }
   updateWorld(truck.x, truck.z, 6);
+  updateGrass(camera.position.x, camera.position.z);
   updateWeather(info);
   updateSky(info);
   updateCamera(dt);
   if (audio) audio.update(truck.rpm, input.throttle, Math.abs(truck.v) * 3.6, truck.surface, sim.horn, sim.weather === 'lluvia');
   world.time.value += dt;
   sim.envT = (sim.envT || 0) - dt;
-  if (sim.envT <= 0) { sim.envT = 20; updateEnv(); }
+  if (sim.envT <= 0) { sim.envT = 8; updateEnv(); }
   renderer.render(scene, camera);
 }
 

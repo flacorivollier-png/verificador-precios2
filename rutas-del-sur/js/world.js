@@ -1,6 +1,7 @@
 // Mundo: terreno por chunks, rutas, puentes, ríos, ciudades, vegetación y carteles.
 import * as THREE from 'three';
 import { ridgeH, CITY, CITY_LIST, natural, fbm, smooth, clamp, lerp, rand, S, VS, LAKE_LIST, proj, BIOME_INFO } from './geo.js';
+import { createFoliage, Grass } from './foliage.js';
 import { edges, adj, rivers, nearestRoad, nearestRiver, roadsNear, riversNear, STEP, LIMITS } from './network.js';
 
 export const CHUNK = 400;
@@ -101,6 +102,13 @@ function makeTextures() {
   const sidewalk = canvasTex(64, 64, (g, w, h) => { speckle(g, w, h, '#b9b5ad', 500, 0.15); g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 1; for (let i = 0; i <= 64; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 64); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(64, i); g.stroke(); } });
   const street = canvasTex(256, 256, (g, w, h) => { speckle(g, w, h, '#4a4b4f', 6000, 0.2); const r = rand(31); g.strokeStyle = 'rgba(20,20,20,0.5)'; for (let i = 0; i < 14; i++) { g.lineWidth = 1 + r(); g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 30; y += (r() - 0.5) * 30; g.lineTo(x, y); } g.stroke(); } for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(${r() < 0.5 ? 30 : 90},${r() < 0.5 ? 30 : 90},${r() < 0.5 ? 32 : 92},0.35)`; g.fillRect(r() * w, r() * h, 20 + r() * 40, 14 + r() * 30); } });
   const grass = canvasTex(64, 64, (g, w, h) => speckle(g, w, h, '#5f8f3a', 900, 0.25));
+  const rock = canvasTex(256, 256, (g, w, h) => {
+    const r = rand(17);
+    g.fillStyle = '#8a8580'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) { const v = 90 + r() * 90; g.fillStyle = `rgba(${v},${v - 4},${v - 9},0.5)`; g.fillRect(r() * w, r() * h, 2 + r() * 9, 2 + r() * 5); }
+    g.strokeStyle = 'rgba(30,26,22,0.6)';
+    for (let i = 0; i < 40; i++) { g.lineWidth = 1 + r() * 2; g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (r() - 0.3) * 30; y += (r() - 0.5) * 14; g.lineTo(x, y); } g.stroke(); }
+  });
   const detail = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
     const r = rand(99);
@@ -108,7 +116,7 @@ function makeTextures() {
     for (let i = 0; i < 300; i++) { const v = (r() * 60 + 60) | 0; g.fillStyle = `rgba(${v},${v - 4},${v - 10},0.35)`; g.beginPath(); g.arc(r() * w, r() * h, 2 + r() * 7, 0, 7); g.fill(); }
   });
   detail.colorSpace = THREE.NoColorSpace;
-  return { asf, auto, rip, win, winE, concrete, detail, house, mid, tower, sidewalk, street, grass };
+  return { asf, auto, rip, win, winE, concrete, detail, house, mid, tower, sidewalk, street, grass, rock };
 }
 
 // ---------------- geometrías combinadas ----------------
@@ -203,14 +211,24 @@ export function initWorld(scene, quality) {
   // textura de detalle en coordenadas de mundo (pasto, piedras, tierra)
   mats.terrain.onBeforeCompile = (sh) => {
     sh.uniforms.tDetail = { value: T.detail };
-    sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform sampler2D tDetail; varying vec3 vWP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.uniforms.tRock = { value: T.rock };
+    sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vWN = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz);');
+    sh.fragmentShader = 'uniform sampler2D tDetail; uniform sampler2D tRock; varying vec3 vWP; varying vec3 vWN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float dd = length(vWP - cameraPosition);
-      float d1 = texture2D(tDetail, vWP.xz * 0.21).r;
-      float d2 = texture2D(tDetail, vWP.xz * 0.031).r;
-      float d3 = texture2D(tDetail, vWP.xz * 0.0043).r;
-      float near = 1.0 - smoothstep(30.0, 160.0, dd);
-      diffuseColor.rgb *= mix(1.0, 0.55 + d1 * 0.9, near * 0.85) * (0.7 + d2 * 0.6) * (0.82 + d3 * 0.36);`);
+      float d1 = texture2D(tDetail, vWP.xz * 0.23).r;
+      float d2 = texture2D(tDetail, vWP.xz * 0.037).r;
+      float d3 = texture2D(tDetail, vWP.xz * 0.0051).r;
+      float near = 1.0 - smoothstep(25.0, 180.0, dd);
+      diffuseColor.rgb *= mix(1.0, 0.5 + d1, near * 0.9) * (0.72 + d2 * 0.56) * (0.8 + d3 * 0.4);
+      // roca en las laderas empinadas (proyección triplanar simple)
+      float slopeK = smoothstep(0.86, 0.62, normalize(vWN).y);
+      if (slopeK > 0.01) {
+        vec3 rk = texture2D(tRock, vWP.xy * 0.06).rgb * abs(vWN.z) + texture2D(tRock, vWP.zy * 0.06).rgb * abs(vWN.x) + texture2D(tRock, vWP.xz * 0.06).rgb * abs(vWN.y);
+        vec3 rockCol = mix(diffuseColor.rgb, vec3(0.20, 0.18, 0.16), 0.45) * (rk * 1.6);
+        diffuseColor.rgb = mix(diffuseColor.rgb, rockCol, slopeK);
+      }`);
   };
   const waterWaves = (sh) => {
     sh.uniforms.uTime = world.time;
@@ -254,6 +272,21 @@ export function initWorld(scene, quality) {
   mats.pad = new THREE.MeshLambertMaterial({ map: T.concrete, color: 0xb0b0aa, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   mats.yellow = new THREE.MeshBasicMaterial({ color: 0xffd400, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
   mats.lamp = new THREE.MeshBasicMaterial({ color: 0x333333 });
+  if (quality !== 'bajo') {
+    const conv = { terrain: [0.95, 0], asfalto: [0.82, 0], autopista: [0.82, 0], ripio: [0.97, 0], skirt: [1, 0], concrete: [0.85, 0], steel: [0.45, 0.6], rail: [0.5, 0.4],
+      veg: [0.85, 0], building: [0.88, 0], bMid: [0.8, 0], bTower: [0.12, 0.35], sidewalk: [0.9, 0], street: [0.85, 0], grass: [0.95, 0], plaza: [0.85, 0], pad: [0.9, 0],
+      water: [0.05, 0.0], riverWater: [0.1, 0], lakeWater: [0.05, 0], far: [0.98, 0] };
+    for (const [k, [rough, metal]] of Object.entries(conv)) {
+      const o = mats[k]; if (!o) continue;
+      const n = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal });
+      for (const key of ['map', 'color', 'vertexColors', 'emissive', 'emissiveMap', 'emissiveIntensity', 'transparent', 'opacity', 'side', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'onBeforeCompile']) if (o[key] !== undefined) n[key] = o[key] && o[key].clone && key !== 'map' && key !== 'emissiveMap' ? o[key].clone() : o[key];
+      if (k === 'water' || k === 'lakeWater') n.color.set(0x1d4c66);
+      if (k === 'riverWater') n.color.set(0x4a5238);
+      mats[k] = n; o.dispose();
+    }
+  }
+  world.F = createFoliage(quality, world.time);
+  world.grass = new Grass(scene, world.F, quality === 'bajo' ? 0 : quality === 'alto' ? 9000 : 5000);
   world.proto = protoGeos();
   world.bgeo = { house: buildingGeo(1, 1), mid: buildingGeo(2, 4), tower: buildingGeo(5, 12), tower2: buildingGeo(5, 24) };
   world.bmat = { house: mats.building, mid: mats.bMid, tower: mats.bTower, tower2: mats.bTower };
@@ -458,6 +491,28 @@ export function updateWorld(px, pz, budgetMs = 7) {
   world.farUniform.value.set(px, pz);
   return pending.length;
 }
+const GRASS = { pampa: [0.9, 'green'], litoral: [0.9, 'green'], chaco: [0.7, 'green'], sierras: [0.6, 'green'], andino: [0.65, 'green'], fuego_bosque: [0.6, 'green'], fuego_estepa: [0.8, 'dry'], yungas: [0.8, 'green'], selva: [0.6, 'green'], estepa: [0.6, 'dry'], puna: [0.35, 'dry'], cuyo: [0.3, 'dry'], quebrada: [0.15, 'dry'] };
+const _gc = new THREE.Color(), _gr = {};
+function grassSample(x, z) {
+  const ch = world.chunks.get(chunkKey(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
+  if (!ch || !ch.H) return null;
+  const fx = (x - ch.x0) / ch.step, fz = (z - ch.z0) / ch.step, N = ch.N;
+  const i = Math.min(N - 2, Math.max(0, Math.floor(fx))), j = Math.min(N - 2, Math.max(0, Math.floor(fz)));
+  const tx = fx - i, tz = fz - j;
+  const inf = ch.infos[(j + (tz > 0.5 ? 1 : 0)) * N + i + (tx > 0.5 ? 1 : 0)];
+  const G = GRASS[inf.biome]; if (!G) return null;
+  if (Math.random() > G[0] || inf.cityIn || inf.lake || inf.sea < 0.5 || inf.h < 0.6 || inf.salar > 0.3) return null;
+  if (inf.river || (inf.riverD !== undefined && inf.riverD < 3)) return null;
+  if (inf.road && inf.roadD < inf.road.halfW + 14) { const nr = nearestRoad(x, z, 30, _gr); if (nr.e && nr.d < nr.e.halfW + 1.6) return null; }
+  const H = ch.H;
+  const h00 = H[j * N + i], h10 = H[j * N + i + 1], h01 = H[(j + 1) * N + i], h11 = H[(j + 1) * N + i + 1];
+  const h = tx + tz <= 1 ? h00 + (h10 - h00) * tx + (h01 - h00) * tz : h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
+  if (Math.abs(h10 - h00) + Math.abs(h01 - h00) > ch.step * 1.3) return null; // muy empinado
+  const [r, g, b] = BIOME_INFO[inf.biome].color;
+  _gc.setRGB(0.62 + r * 0.55, 0.62 + g * 0.55, 0.62 + b * 0.5, THREE.SRGBColorSpace);
+  return { h, kind: G[1], tint: _gc };
+}
+export function updateGrass(x, z) { if (world.grass) world.grass.update(x, z, grassSample); }
 export function loadedAround(px, pz) {
   const ch = world.chunks.get(chunkKey(Math.floor(px / CHUNK), Math.floor(pz / CHUNK)));
   return ch && ch.done;
@@ -480,7 +535,7 @@ function* buildChunk(ch) {
       const info = {};
       terrainH(x, z, info);
       H[j * N + i] = info.h;
-      infos[j * N + i] = { biome: info.biome, lat: info.lat, elev: info.elev, h: info.h, sea: info.sea, salar: info.salar, river: info.river, water: info.water, riverD: info.riverD, road: info.road, roadD: info.roadD };
+      infos[j * N + i] = { biome: info.biome, lat: info.lat, elev: info.elev, h: info.h, sea: info.sea, salar: info.salar, river: info.river, water: info.water, riverD: info.riverD, road: info.road, roadD: info.roadD, cityIn: info.cityD < info.city.r * 1.15, lake: info.lake && info.lakeD > -0.3 };
       pos.set([x, info.h, z], (j * N + i) * 3);
     }
     if (j % 6 === 5) yield;
@@ -503,6 +558,7 @@ function* buildChunk(ch) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setIndex(idx); g.computeVertexNormals();
+  ch.H = H; ch.infos = infos; ch.N = N; ch.step = step; ch.x0 = x0; ch.z0 = z0;
   const tm = new THREE.Mesh(g, world.mats.terrain); tm.receiveShadow = true;
   ch.group.add(tm);
   yield;
@@ -865,7 +921,7 @@ function buildGrid(grp, c, r, y, colliders, avoid, near, dummy, color) {
   inst(world.proto.roof, world.mats.veg, roofs, (b) => { dummy.position.set(b.x, y + 0.15 + b.h - 1.08, b.z); dummy.rotation.set(0, -A, 0); dummy.scale.set(b.w * 0.97, 1.6, b.d * 0.97); });
   inst(world.proto.tank, world.mats.veg, tanks, (t) => { dummy.position.set(t.x, y + 0.15 + t.y + 0.5, t.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1.1, 1.3, 1.1); });
   inst(world.proto.awning, world.mats.veg, awn, (a) => { const [ox, oz] = [Math.cos(A + Math.PI / 2), Math.sin(A + Math.PI / 2)]; dummy.position.set(a.x, y + 3.3, a.z); dummy.rotation.set(0, -A, 0); dummy.scale.set(a.w + 1.6, 1, a.d + 1.6); });
-  const tr = inst(world.proto.eucalipto, world.mats.veg, trees, (t) => { dummy.position.set(t.x, y + 0.2, t.z); dummy.rotation.set(0, r() * 6.28, 0); dummy.scale.set(t.s * 0.8, t.s, t.s * 0.8); });
+  const tr = inst(world.F.geos.broad, world.F.tree, trees, (t) => { dummy.position.set(t.x, y + 0.2, t.z); dummy.rotation.set(0, r() * 6.28, 0); dummy.scale.set(t.s * 0.8, t.s, t.s * 0.8); });
   if (tr) tr.castShadow = world.quality === 'alto';
   inst(world.proto.lamp, world.mats.veg, lamps, (l) => { dummy.position.set(l.x, y + 0.2, l.z); dummy.rotation.set(0, l.rot, 0); dummy.scale.set(1, 1, 1); });
   inst(world.proto.lampHead, world.mats.lampOn, lamps.map(l => ({ x: l.x, z: l.z, rot: l.rot })), (l) => { dummy.position.set(l.x, y + 0.2, l.z); dummy.rotation.set(0, l.rot, 0); dummy.scale.set(1, 1, 1); });
@@ -1043,6 +1099,8 @@ const SCENERY = {
 };
 const WIND = [CITY.comodoro, CITY.madryn, CITY.bahiablanca, CITY.riogallegos, CITY.caletaolivia, CITY.pico];
 const OIL = [CITY.comodoro, CITY.caletaolivia, CITY.lasheras, CITY.pico, CITY.cutralco, CITY.catriel, CITY.neuquen, CITY.malargue, CITY.veinticincomayo];
+const BILL = { conifer: 'conifer', lenga: 'lenga', alamo: 'alamo', eucalipto: 'broad', quebracho: 'broad', selva: 'broad', palm: 'palm', arbusto: 'bush', coiron: 'grassDry' };
+const TINT = { selva: [0.85, 1.08, 0.8], quebracho: [0.95, 0.95, 0.72], eucalipto: [0.88, 0.97, 0.95], conifer: [0.95, 1, 0.95], lenga: [1.05, 1, 0.85], alamo: [1, 1.02, 0.85], arbusto: [1, 0.97, 0.8], coiron: [1.05, 1, 0.9], palm: [1, 1, 0.9] };
 function sc_est(type) { return { conifer: 6, lenga: 5, selva: 7, eucalipto: 5, quebracho: 4, alamo: 3, palm: 4 }[type] || 2; }
 function* buildScenery(ch, x0, z0, H, infos, N, step) {
   const q = world.quality;
@@ -1124,15 +1182,23 @@ function* buildScenery(ch, x0, z0, H, infos, N, step) {
   if (delin.length) out.push(['delin', delin]);
   yield;
   for (const [type, mats] of out) {
-    const im = new THREE.InstancedMesh(world.proto[type], world.mats.veg, mats.length);
+    const bill = BILL[type];
+    const im = new THREE.InstancedMesh(bill ? world.F.geos[bill] : world.proto[type], bill ? world.F.tree : world.mats.veg, mats.length);
     im.userData.shared = true;
     mats.forEach((m, i) => im.setMatrixAt(i, m));
     if (type !== 'cow' && type !== 'vid' && type !== 'turbine' && type !== 'pump' && type !== 'poste' && type !== 'delin') {
       const c = new THREE.Color();
-      mats.forEach((m, i) => { const k = 0.78 + r() * 0.4; c.setRGB(k * (0.94 + r() * 0.12), k * (0.94 + r() * 0.12), k * (0.9 + r() * 0.1)); im.setColorAt(i, c); });
+      const base = TINT[type] || [1, 1, 1];
+      const autumn = type === 'lenga' && mid.lat < -52;
+      mats.forEach((m, i) => {
+        const k = 0.8 + r() * 0.35;
+        if (autumn && r() < 0.3) c.setRGB(1.25 * k, 0.62 * k, 0.4 * k);
+        else c.setRGB(base[0] * k * (0.94 + r() * 0.12), base[1] * k * (0.94 + r() * 0.12), base[2] * k * (0.9 + r() * 0.1));
+        im.setColorAt(i, c);
+      });
     }
     if (type === 'cow') { const c = new THREE.Color(); mats.forEach((m, i) => im.setColorAt(i, c.set(r() < 0.5 ? 0xffffff : r() < 0.5 ? 0x222222 : 0xd9b38c))); }
-    im.castShadow = world.quality === 'alto' && type !== 'coiron';
+    im.castShadow = world.quality !== 'bajo' && type !== 'coiron' && type !== 'arbusto';
     ch.group.add(im);
   }
 }
