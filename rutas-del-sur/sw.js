@@ -1,6 +1,6 @@
 /* Service worker de Rutas del Sur: permite jugar sin internet una vez cargado.
  * Red primero (siempre la última versión si hay conexión), copia guardada si no. */
-const CACHE = 'rutas-del-sur-v3';
+const CACHE = 'rutas-del-sur-v4';
 const ARCHIVOS = ['./', './index.html', './css/style.css', './lib/three.module.min.js', './manifest.webmanifest', './icon-180.png', './icon-512.png',
   './js/main.js', './js/data.js', './js/geo.js', './js/network.js', './js/world.js', './js/truck.js', './js/traffic.js', './js/game.js', './js/ui.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())); });

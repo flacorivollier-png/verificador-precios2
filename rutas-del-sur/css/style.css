@@ -129,3 +129,7 @@ button.pressed { background: rgba(255, 255, 255, 0.45) !important; }
   #steerZone { width: 44vw; } #gps { max-width: 54vw; top: calc(44px + var(--st)); } #job { top: calc(100px + var(--st)); }
   #dash { bottom: calc(150px + var(--sb)); } #action { bottom: calc(210px + var(--sb)); }
 }
+
+/* vista de cabina: el tablero del camión reemplaza al velocímetro del HUD */
+body.cab #dash { display: none; }
+body.cab #pedals button, body.cab #steerBtns button { opacity: 0.55; }

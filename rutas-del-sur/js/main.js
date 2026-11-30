@@ -547,19 +547,20 @@ function updateSky(info) {
 // ---------------- cámara ----------------
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
 function updateCamera(dt) {
+  document.body.classList.toggle('cab', camMode === 1);
   const s = st();
   if (input.camDX || input.camDY) { camYaw -= input.camDX * 0.006; camPitch = clamp(camPitch + input.camDY * 0.004, -0.4, 0.9); input.camDX = input.camDY = 0; lastDrag = performance.now(); }
   if (!input.camActive && performance.now() - lastDrag > 2500) { camYaw *= Math.exp(-dt * 2); if (camMode !== 1) camPitch = lerp(camPitch, 0.12, 1 - Math.exp(-dt * 1.5)); else camPitch = lerp(camPitch, 0, 1 - Math.exp(-dt * 1.5)); }
   const d = Math.atan2(Math.sin(truck.th - camSmoothTh), Math.cos(truck.th - camSmoothTh));
   camSmoothTh += d * (1 - Math.exp(-dt * (truck.v < -0.5 ? 1 : 2.6)));
   if (camMode === 1) {
-    camera.near = 0.08; camera.fov = 66; camera.updateProjectionMatrix();
+    camera.near = 0.08; camera.fov = 72; camera.updateProjectionMatrix();
     const eye = truck.mesh.userData ? truck.mesh.children && truck.mesh.userData : null;
     truck.mesh.updateMatrixWorld();
     tmpV.copy(truck.mesh.userData.cabEye || new THREE.Vector3(4.6, 3, -0.55));
     truck.mesh.localToWorld(tmpV);
     camera.position.copy(tmpV);
-    tmpQ.setFromEuler(new THREE.Euler(camPitch * 0.6 - 0.13, -Math.PI / 2 + camYaw, 0, 'YXZ'));
+    tmpQ.setFromEuler(new THREE.Euler(camPitch * 0.6 - 0.21, -Math.PI / 2 + camYaw - truck.delta * 0.35, 0, 'YXZ'));
     camera.quaternion.copy(truck.mesh.quaternion).multiply(tmpQ);
     return;
   }
@@ -690,6 +691,11 @@ function step(dt, info) {
   });
   if (sim.whereHtml !== where) { sim.whereHtml = where; $('where').innerHTML = where; }
   setActions(contextActions());
+  sim.dashT = (sim.dashT || 0) - dt;
+  if (camMode === 1 && sim.dashT <= 0) {
+    sim.dashT = 0.08;
+    truck.drawDash({ kmh, rpm: truck.rpm, gear: truck.gear === 'D' ? 'D' + truck.gearN : truck.gear, fuel: s.fuel / m.fuelTank, clock: G.clock().str.split('· ')[1], lights: truck.lights, handbrake: input.handbrake, limit, gps: sim.gps ? sim.gps.main.replace(/^\S+ /, (m0) => /[A-Za-zÁ-ú]/.test(m0) ? m0 : '') : null });
+  }
   sim.mmT -= dt;
   if (sim.mmT <= 0) { sim.mmT = 0.1; drawMinimap(truck, sim.routeSet, gpsTarget()); }
   // guardado
