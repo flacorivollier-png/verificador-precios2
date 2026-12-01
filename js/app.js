@@ -172,6 +172,7 @@ async function cargarTodo() {
   await Etiquetas.cargar();
   await Cuenta.cargar();
   await Presupuesto.cargar();
+  await Carteles.cargar();
   const [lista, listaFichas] = await Promise.all([DB.todos('productos'), DB.todos('fichas')]);
   indexarProductos(lista);
   fichas = new Map(listaFichas.map(f => [f.codigo, f]));
@@ -297,6 +298,7 @@ async function mostrarProducto(p) {
       f ? '✏️ Editar' : '➕ Foto / datos')));
   tarjeta.append(h('button', { class: 'btn btn-verde btn-etiqueta', type: 'button', onclick: () => Cuenta.agregar(p) }, '➕ Sumar a la cuenta'));
   tarjeta.append(h('button', { class: 'btn btn-azul btn-etiqueta', type: 'button', onclick: () => Etiquetas.agregar(p) }, '🏷️ Agregar a la hoja de precios'));
+  tarjeta.append(h('button', { class: 'btn btn-gris btn-etiqueta', type: 'button', onclick: () => Carteles.nuevo(p) }, '📣 Cartel de promoción'));
   $('#resultado').append(tarjeta);
 
   if (f && f.tieneFoto) {
@@ -434,7 +436,7 @@ function irA(vista) {
   document.querySelectorAll('.vista').forEach(v => v.classList.toggle('activa', v.id === 'vista-' + vista));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('activa', t.dataset.vista === vista));
   if (vista !== 'consultar') cerrarScanner();
-  if (vista === 'etiquetas') Etiquetas.render();
+  if (vista === 'etiquetas') { Etiquetas.render(); Carteles.render(); }
   if (vista === 'cuenta') { Cuenta.render(); Presupuesto.render(); }
   if (vista === 'fichas') mostrarSolapaFichas($('#segParaFoto').classList.contains('activo') ? 'foto' : 'ficha');
 }
@@ -888,6 +890,7 @@ function conectarEventos() {
   Etiquetas.conectar();
   Cuenta.conectar();
   Presupuesto.conectar();
+  Carteles.conectar();
   // apagar la cámara si la app pasa a segundo plano
   document.addEventListener('visibilitychange', () => { if (document.hidden) cerrarScanner(); });
   document.addEventListener('acceso-bloqueado', () => cerrarScanner());

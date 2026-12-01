@@ -136,6 +136,15 @@
     <p class="ayuda">Al tocar <b>Imprimir</b> se abre el menú Compartir con la hoja en PDF: elegí <b>“Imprimir”</b> y tu impresora (tiene que estar en la misma red WiFi que el teléfono), o abrila con la app <b>HP Smart</b>. Imprimí en tamaño A4, al 100 %.</p>
     <div id="previaHojas" class="previa-hojas"></div>
     <ul id="listaEtiquetas" class="lista"></ul>
+
+    <h2 class="titulo-carteles">Carteles de promoción <small class="h2-sub">(media hoja A4)</small></h2>
+    <p id="estadoCarteles" class="info-box"></p>
+    <div class="fila-botones">
+      <button type="button" id="btnImprimirCarteles" class="btn btn-verde" disabled>🖨️ Imprimir carteles</button>
+      <button type="button" id="btnVaciarCarteles" class="btn btn-gris">🗑️ Vaciar</button>
+    </div>
+    <ul id="listaCarteles" class="lista"></ul>
+    <div id="previaCarteles" class="previa-hojas"></div>
   </section>
 
   <!-- ===================== DATOS ===================== -->
@@ -219,6 +228,30 @@
 </dialog>
 
 <!-- ===================== DIALOGO: EDITAR FICHA ===================== -->
+<dialog id="dlgCartel">
+  <form method="dialog" class="dlg">
+    <h2>📣 Cartel de promoción</h2>
+    <p class="ayuda" id="cartelProducto"></p>
+    <label class="campo">Descripción en el cartel
+      <input id="cartelDescripcion" type="text" autocomplete="off">
+      <span class="orig" id="cartelNombreLista"></span>
+    </label>
+    <label class="campo">Detalle <small>(opcional)</small>
+      <input id="cartelDetalle" type="text" autocomplete="off" placeholder="Ej: 350 ml cada uno">
+    </label>
+    <label class="campo">Precio de promoción
+      <input id="cartelPrecio" type="text" inputmode="decimal" autocomplete="off">
+      <span class="orig" id="cartelPrecioLista"></span>
+    </label>
+    <label class="check"><input type="checkbox" id="cartelAnterior"> <span>Mostrar precio anterior tachado</span></label>
+    <canvas id="cartelPrevia" class="cartel-previa"></canvas>
+    <div class="dlg-botones">
+      <button value="cancelar" class="btn btn-gris">Cancelar</button>
+      <button value="agregar" id="btnCartelAgregar" class="btn btn-verde">Agregar a la hoja</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgFicha">
   <form method="dialog" class="dlg" id="formFicha">
     <h2 id="fichaTitulo">Ficha</h2>
@@ -264,6 +297,7 @@
 <script src="js/etiquetas.js"></script>
 <script src="js/cuenta.js"></script>
 <script src="js/presupuesto.js"></script>
+<script src="js/carteles.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
