@@ -145,6 +145,18 @@
     </div>
     <ul id="listaCarteles" class="lista"></ul>
     <div id="previaCarteles" class="previa-hojas"></div>
+
+    <h2 class="titulo-carteles">Planilla de horarios <small class="h2-sub">(A4, una por mes)</small></h2>
+    <div class="info-box config-horarios">
+      <label>Mes <select id="horariosMes"></select></label>
+      <label>Empleado/a <small>(opcional: si lo dejás vacío, queda la línea para completar a mano)</small>
+        <input id="horariosEmpleado" type="text" autocomplete="off" placeholder="Nombre y apellido"></label>
+      <label>DNI <small>(opcional)</small>
+        <input id="horariosDni" type="text" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <button type="button" id="btnImprimirHorarios" class="btn btn-verde" disabled>🖨️ Imprimir planilla</button>
+    <p class="ayuda">Horario corrido; los domingos salen como <b>CERRADO</b>. Imprimí en A4 al 100 %.</p>
+    <div id="previaHorarios" class="previa-hojas"></div>
   </section>
 
   <!-- ===================== DATOS ===================== -->
@@ -298,6 +310,7 @@
 <script src="js/cuenta.js"></script>
 <script src="js/presupuesto.js"></script>
 <script src="js/carteles.js"></script>
+<script src="js/horarios.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
