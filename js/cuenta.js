@@ -49,6 +49,18 @@ const Cuenta = (() => {
     render();
   }
 
+  /** Cantidad escrita a mano. 0 = quitar el producto; vacío o inválido = deja la que estaba. */
+  async function fijar(i, texto) {
+    const n = parseInt(String(texto).replace(/\D/g, ''), 10);
+    if (isNaN(n)) { render(); return; }
+    if (n <= 0) {
+      if (confirm(`¿Quitar “${datos(items[i]).nombre || items[i].codigo}” de la cuenta?`)) items.splice(i, 1);
+      else { render(); return; }
+    } else items[i].cant = Math.min(n, 99999);
+    await guardar();
+    render();
+  }
+
   async function vaciar() {
     if (!items.length) return;
     if (!confirm('¿Empezar una cuenta nueva? Se borran los productos sumados.')) return;
@@ -99,7 +111,16 @@ const Cuenta = (() => {
           h('div', { class: 'c' }, d.precio == null ? d.codigo : `${formatearPrecio(d)} c/u · ${d.codigo}`)),
         h('div', { class: 'cant' },
           h('button', { type: 'button', class: 'btn-cant', 'aria-label': 'Uno menos', onclick: () => cambiar(i, -1) }, '−'),
-          h('span', null, String(d.cant)),
+          (() => {
+            const inp = h('input', {
+              class: 'cant-input', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', enterkeyhint: 'done',
+              value: String(d.cant), 'aria-label': 'Cantidad', autocomplete: 'off',
+            });
+            inp.addEventListener('focus', () => setTimeout(() => inp.select(), 0));
+            inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') inp.blur(); });
+            inp.addEventListener('change', () => fijar(i, inp.value));
+            return inp;
+          })(),
           h('button', { type: 'button', class: 'btn-cant', 'aria-label': 'Uno más', onclick: () => cambiar(i, 1) }, '+')),
         h('div', { class: 'p sub' }, sub)));
     });

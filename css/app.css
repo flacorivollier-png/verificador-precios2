@@ -487,6 +487,11 @@ input[type=checkbox] { accent-color: var(--verde); }
 .item-cuenta .txt { min-width: 0; }
 .item-cuenta .cant { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 17px; }
 .item-cuenta .cant span { min-width: 18px; text-align: center; }
+.cant-input {
+  width: 52px; height: 34px; text-align: center; font-family: inherit; font-size: 17px; font-weight: 700;
+  border: 1px solid var(--borde); border-radius: 8px; background: var(--fondo); color: var(--texto); padding: 0 2px;
+}
+.cant-input:focus { outline: 2px solid var(--azul); outline-offset: 0; }
 .btn-cant {
   width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--borde);
   background: var(--panel); color: var(--texto); font-size: 20px; line-height: 1; padding: 0;
