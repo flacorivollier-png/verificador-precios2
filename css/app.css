@@ -516,3 +516,11 @@ input[type=checkbox] { accent-color: var(--verde); }
 }
 #dlgCartel .orig { display: block; font-size: 13px; color: var(--suave); font-weight: 400; margin-top: 5px; }
 .cartel-previa { display: block; width: 100%; margin-top: 14px; background: #fff; border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+
+/* ---------- planilla de horarios ---------- */
+.config-horarios label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+.config-horarios small { color: var(--suave); font-weight: 400; }
+.config-horarios input, .config-horarios select {
+  font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid var(--borde);
+  background: var(--fondo); color: var(--texto); font-family: inherit; font-weight: 400;
+}

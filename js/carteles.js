@@ -446,5 +446,8 @@ const Carteles = (() => {
     q('#btnVaciarCarteles').addEventListener('click', () => vaciar(true));
   }
 
-  return { cargar, conectar, render, nuevo };
+  /** Recursos compartidos con otras impresiones (planilla de horarios). */
+  const recursos = () => listos().then(() => logo);
+
+  return { cargar, conectar, render, nuevo, recursos, armarPDF, FAM };
 })();

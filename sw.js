@@ -1,7 +1,7 @@
 /* Service worker: permite usar la app sin internet.
  * Estrategia "red primero": si hay conexión se baja la versión nueva,
  * si no, se usa la copia guardada. Cambiar CACHE al publicar cambios grandes. */
-const CACHE = 'verificador-v22';
+const CACHE = 'verificador-v23';
 const ARCHIVOS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ARCHIVOS = [
   './js/cuenta.js',
   './js/presupuesto.js',
   './js/carteles.js',
+  './js/horarios.js',
   './vendor/fonts/montserrat-latin-400-normal.woff2',
   './vendor/fonts/montserrat-latin-500-normal.woff2',
   './vendor/fonts/montserrat-latin-600-normal.woff2',

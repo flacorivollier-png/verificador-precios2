@@ -173,6 +173,7 @@ async function cargarTodo() {
   await Cuenta.cargar();
   await Presupuesto.cargar();
   await Carteles.cargar();
+  await Horarios.cargar();
   const [lista, listaFichas] = await Promise.all([DB.todos('productos'), DB.todos('fichas')]);
   indexarProductos(lista);
   fichas = new Map(listaFichas.map(f => [f.codigo, f]));
@@ -436,7 +437,7 @@ function irA(vista) {
   document.querySelectorAll('.vista').forEach(v => v.classList.toggle('activa', v.id === 'vista-' + vista));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('activa', t.dataset.vista === vista));
   if (vista !== 'consultar') cerrarScanner();
-  if (vista === 'etiquetas') { Etiquetas.render(); Carteles.render(); }
+  if (vista === 'etiquetas') { Etiquetas.render(); Carteles.render(); Horarios.render(); }
   if (vista === 'cuenta') { Cuenta.render(); Presupuesto.render(); }
   if (vista === 'fichas') mostrarSolapaFichas($('#segParaFoto').classList.contains('activo') ? 'foto' : 'ficha');
 }
@@ -891,6 +892,7 @@ function conectarEventos() {
   Cuenta.conectar();
   Presupuesto.conectar();
   Carteles.conectar();
+  Horarios.conectar();
   // apagar la cámara si la app pasa a segundo plano
   document.addEventListener('visibilitychange', () => { if (document.hidden) cerrarScanner(); });
   document.addEventListener('acceso-bloqueado', () => cerrarScanner());
