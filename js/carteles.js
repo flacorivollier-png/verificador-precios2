@@ -164,7 +164,7 @@ const Carteles = (() => {
     const libreAbajo = C.h - 14 - (yy + 6);          // alto disponible hasta el código
     while ((m.total > 178 || tp * PT * 0.74 > libreAbajo - 4) && tp > 40) { tp -= 4; m = medir(); }
     // centrado verticalmente en el espacio libre entre el texto y el código
-    const arriba = yy + 4, abajo = C.h - 20;
+    const arriba = yy + 4, abajo = C.h - 22;
     const cap = tp * PT * 0.72;
     const base = Math.min(abajo, arriba + (abajo - arriba + cap) / 2);
     let px = cx - m.total / 2;
@@ -183,10 +183,10 @@ const Carteles = (() => {
       ctx.beginPath(); ctx.moveTo(px, arribaChico + 2); ctx.lineTo(px + m.wd, arribaChico + 2); ctx.stroke();
     }
 
-    // código chiquito abajo
-    fuente(ctx, 7, 400);
-    ctx.fillStyle = '#888';
-    centrado(ctx, String(item.codigo || ''), cx, C.h - 14, 0.26);
+    // código abajo (legible al imprimir)
+    fuente(ctx, 10, 500);
+    ctx.fillStyle = '#222';
+    centrado(ctx, String(item.codigo || ''), cx, C.h - 13.5, 0.5);
     ctx.restore();
   }
 
@@ -299,7 +299,8 @@ const Carteles = (() => {
       item: {
         codigo: p.codigo,
         descripcion: p.nombre || '',
-        detalle: p.presentacion || '',
+        // la presentación de Servisoft a veces es sólo un número (1, 11…): eso no va al cartel
+        detalle: /[a-zA-ZáéíóúÁÉÍÓÚñÑ]/.test(p.presentacion || '') ? p.presentacion : '',
         precio: p.precio != null ? p.precio : 0,
         anterior: p.precio != null ? p.precio : null,
         mostrarAnterior: false,
