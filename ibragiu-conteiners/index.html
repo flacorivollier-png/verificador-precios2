@@ -82,6 +82,9 @@ main{padding:0 16px 40px}
 .info svg{width:100%;height:46px}
 .info .cod{font-family:monospace;font-size:13px}
 .info .interno{font-size:12px;color:var(--muted)}
+.ubic{display:inline-block;margin-top:4px;background:var(--header);color:#fbf3e6;border-radius:6px;
+  padding:2px 8px;font-size:13px;font-weight:bold;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hallado .ubic{font-size:18px;padding:4px 10px;margin:4px 0}
 .stock{font-size:12px;padding:6px;background:#eadbc2;text-align:center;font-weight:bold}
 .item.bajo .stock{background:#f6d9a0}
 .item.sin .stock{background:#f1c2b6}
@@ -179,7 +182,7 @@ button.etiqueta{background:var(--sand);color:var(--header)}
 
 <header>
   <h1><img src="logo.png" alt="Ibragiu Conteiners"></h1>
-  <input class="search" id="buscar" placeholder="Buscar por nombre, código de barras o interno…">
+  <input class="search" id="buscar" placeholder="Buscar por nombre, código o ubicación…">
   <select class="filtro" id="filtroCat"><option value="">Todas las categorías</option></select>
   <select class="filtro" id="filtroStock">
     <option value="">Todo el stock</option>
@@ -236,6 +239,13 @@ button.etiqueta{background:var(--sand);color:var(--header)}
       <div>
         <label>Código interno</label>
         <input id="codigoInterno">
+      </div>
+    </div>
+    <div class="fila una">
+      <div>
+        <label>📍 Ubicación en el depósito</label>
+        <input id="ubicacion" list="listaUbicaciones" placeholder="Ej: Pasillo 3 · Estante B · Nivel 2">
+        <datalist id="listaUbicaciones"></datalist>
       </div>
     </div>
     <div class="fila">
@@ -332,7 +342,7 @@ button.etiqueta{background:var(--sand);color:var(--header)}
     <input type="file" id="archivoBackup" accept=".json" style="display:none">
     <input type="file" id="archivoCSV" accept=".csv,.txt" style="display:none">
     <p style="color:var(--muted);font-size:13px;margin-top:14px">
-      CSV con columnas: <code>contenedor; codigo_barras; codigo_interno; nombre; categoria; unidades_caja; stock_cajas; stock_minimo</code>.
+      CSV con columnas: <code>contenedor; codigo_barras; codigo_interno; nombre; categoria; ubicacion; unidades_caja; stock_cajas; stock_minimo</code>.
       Si el código de barras ya existe en ese contenedor, se actualiza (la foto se conserva).
     </p>
     <div class="acciones"><button class="sec" onclick="cerrar('modalDatos')">Cerrar</button></div>
@@ -418,7 +428,7 @@ function render(){
     if(fCat && catDe(p) !== fCat) return false;
     if(fStock && estadoStock(p) !== fStock) return false;
     if(texto){
-      const t = [p.nombre,p.codigoBarras,p.codigoInterno,p.categoria,p.contenedor].join(" ").toLowerCase();
+      const t = [p.nombre,p.codigoBarras,p.codigoInterno,p.categoria,p.contenedor,p.ubicacion].join(" ").toLowerCase();
       if(!t.includes(texto)) return false;
     }
     return true;
@@ -494,6 +504,8 @@ function render(){
     visibles.map(c=>`<option ${c===fCat?"selected":""}>${esc(c)}</option>`).join("");
   $("listaContenedores").innerHTML = contenedores.filter(c=>c!==SIN_CONT).map(c=>`<option value="${esc(c)}">`).join("");
   $("listaCategorias").innerHTML = todas.filter(c=>c!=="Sin categoría").map(c=>`<option value="${esc(c)}">`).join("");
+  $("listaUbicaciones").innerHTML = [...new Set(productos.map(p=>(p.ubicacion||"").trim()).filter(Boolean))]
+    .sort((a,b)=>a.localeCompare(b,"es",{numeric:true})).map(u=>`<option value="${esc(u)}">`).join("");
 }
 
 function tarjeta(p){
@@ -506,6 +518,7 @@ function tarjeta(p){
       ${p.codigoBarras ? `<svg class="barcode" data-code="${esc(p.codigoBarras)}"></svg>
       <div class="cod">${esc(p.codigoBarras)}</div>` : ""}
       ${p.codigoInterno ? `<div class="interno">Int: ${esc(p.codigoInterno)}</div>` : ""}
+      ${p.ubicacion ? `<div class="ubic" title="${esc(p.ubicacion)}">📍 ${esc(p.ubicacion)}</div>` : ""}
     </div>
     <div class="stock">${+p.stockCajas||0} cajas · ${unidades} u.</div>
   </div>`;
@@ -518,7 +531,7 @@ function cerrar(id){ $(id).classList.remove("open"); }
 function abrirNuevo(codigo=""){
   editandoId = null; fotoActual = null;
   $("tituloProducto").textContent = "Nuevo producto";
-  ["nombre","categoria","codigoInterno"].forEach(k=>$(k).value="");
+  ["nombre","categoria","codigoInterno","ubicacion"].forEach(k=>$(k).value="");
   $("contenedor").value = contSel && contSel!==SIN_CONT ? contSel : "";
   $("codigoBarras").value = codigo;
   $("unidadesCaja").value = 1; $("stockMinimo").value = 0; $("stockInicial").value = 0;
@@ -537,6 +550,7 @@ function abrirEditar(id){
   $("nombre").value = p.nombre||""; $("categoria").value = p.categoria||"";
   $("contenedor").value = p.contenedor||"";
   $("codigoBarras").value = p.codigoBarras||""; $("codigoInterno").value = p.codigoInterno||"";
+  $("ubicacion").value = p.ubicacion||"";
   $("unidadesCaja").value = p.unidadesCaja||1; $("stockMinimo").value = p.stockMinimo||0;
   $("foto").value = "";
   $("preview").innerHTML = p.foto ? `<img src="${p.foto}">` : `<span class="nofoto">Sin foto</span>`;
@@ -571,6 +585,7 @@ async function guardar(){
     contenedor: $("contenedor").value.trim(),
     codigoBarras: $("codigoBarras").value.trim(),
     codigoInterno: $("codigoInterno").value.trim(),
+    ubicacion: $("ubicacion").value.trim(),
     unidadesCaja: Math.max(1, parseInt($("unidadesCaja").value)||1),
     stockMinimo: Math.max(0, parseInt($("stockMinimo").value)||0),
     foto: fotoActual
@@ -673,10 +688,10 @@ function exportarBackup(){
   descargar(`ibragiu-conteiners-${hoy()}.json`, JSON.stringify(productos), "application/json");
 }
 function exportarCSV(){
-  const cab = "contenedor;codigo_barras;codigo_interno;nombre;categoria;unidades_caja;stock_cajas;stock_minimo;stock_unidades";
+  const cab = "contenedor;codigo_barras;codigo_interno;nombre;categoria;ubicacion;unidades_caja;stock_cajas;stock_minimo;stock_unidades";
   const q = v => `"${String(v??"").replace(/"/g,'""')}"`;
   const filas = productos.slice().sort((a,b)=>ordenCont(contDe(a),contDe(b))||catDe(a).localeCompare(catDe(b),"es")||(a.nombre||"").localeCompare(b.nombre||"","es"))
-    .map(p=>[contDe(p),p.codigoBarras,p.codigoInterno,p.nombre,catDe(p),p.unidadesCaja,p.stockCajas,p.stockMinimo,
+    .map(p=>[contDe(p),p.codigoBarras,p.codigoInterno,p.nombre,catDe(p),p.ubicacion,p.unidadesCaja,p.stockCajas,p.stockMinimo,
              (+p.stockCajas||0)*(+p.unidadesCaja||1)].map(q).join(";"));
   descargar(`stock-${hoy()}.csv`, "﻿"+[cab,...filas].join("\n"), "text/csv");
 }
@@ -734,6 +749,7 @@ $("archivoCSV").addEventListener("change", e=>{
         categoria: v("categoria"), unidadesCaja: parseInt(v("unidades_caja"))||1,
         stockMinimo: parseInt(v("stock_minimo"))||0
       };
+      if(col("ubicacion")>=0) datos.ubicacion = v("ubicacion");
       if(!datos.nombre && !cb && !datos.codigoInterno) continue;
       const stock = col("stock_cajas")>=0 ? (parseInt(v("stock_cajas"))||0) : null;
       if(p){
@@ -1116,7 +1132,7 @@ function etqMostrar(r){
     const ops = r.ambiguo ? r.ambiguo.flatMap(a=>a.productos) : r.productos;
     etqEstado("Hay más de una opción, elegí la correcta");
     $("etqResultado").innerHTML = `<div class="aviso">La etiqueta coincide con más de un producto. Tocá el correcto:</div>
-      <div class="opciones">${ops.map(p=>`<button class="sec" onclick="etqElegir('${p.id}')">${esc(p.codigoInterno)} · ${esc(p.nombre||"")} · 📦 ${esc(contDe(p))}</button>`).join("")}
+      <div class="opciones">${ops.map(p=>`<button class="sec" onclick="etqElegir('${p.id}')">${esc(p.codigoInterno)} · ${esc(p.nombre||"")} · 📦 ${esc(contDe(p))}${p.ubicacion?" · 📍 "+esc(p.ubicacion):""}</button>`).join("")}
       <button class="danger" onclick="etqDescartar()">Ninguno</button></div>`;
     return;
   }
@@ -1129,6 +1145,7 @@ function etqMostrar(r){
     <div class="det">
       <div class="codInt">${esc(p.codigoInterno)}</div>
       <div class="nom">${esc(p.nombre||"")}</div>
+      ${p.ubicacion ? `<div class="ubic">📍 ${esc(p.ubicacion)}</div>` : ""}
       <div class="meta">📦 ${esc(contDe(p))} · ${esc(catDe(p))}</div>
       <div class="cuenta">${actual} → <b>${despues}</b> cajas</div>
       ${!r.exacto ? `<div class="aviso">Leyó algo parecido. Confirmá que la etiqueta diga <b>${esc(p.codigoInterno)}</b>.</div>` : ""}
@@ -1162,7 +1179,7 @@ async function etqAplicar(id){
   p.stockCajas = (+p.stockCajas||0) + cajas;
   (p.movimientos ??= []).push(mov);
   await dbGuardar(p);
-  etq.log.unshift({id:p.id, fecha:mov.fecha, cajas, codigo:p.codigoInterno, nombre:p.nombre, stock:p.stockCajas});
+  etq.log.unshift({id:p.id, fecha:mov.fecha, cajas, codigo:p.codigoInterno, nombre:p.nombre, stock:p.stockCajas, ubic:p.ubicacion});
   etq.bloqueado = {k:esqueleto(p.codigoInterno), visto:Date.now()};
   etq.pendiente = null; $("etqResultado").innerHTML = "";
   etqPintarLog(); render();
@@ -1186,7 +1203,7 @@ async function etqDeshacer(fecha){
 function etqPintarLog(){
   $("etqLog").innerHTML = etq.log.length ? etq.log.slice(0,30).map(e=>
     `<div><span><span class="${e.cajas>0?"ent":"sal"}">${e.cajas>0?"+":""}${e.cajas}</span>
-      <b>${esc(e.codigo)}</b> ${esc(e.nombre||"")} · quedan ${e.stock} · ${new Date(e.fecha).toLocaleTimeString("es-AR")}</span>
+      <b>${esc(e.codigo)}</b> ${esc(e.nombre||"")}${e.ubic?" · 📍 "+esc(e.ubic):""} · quedan ${e.stock} · ${new Date(e.fecha).toLocaleTimeString("es-AR")}</span>
       <button class="sec" onclick="etqDeshacer(${e.fecha})">Deshacer</button></div>`).join("")
     : "<div>Las lecturas de esta sesión aparecen acá.</div>";
 }
