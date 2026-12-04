@@ -85,6 +85,10 @@ main{padding:0 16px 40px}
 .ubic{display:inline-block;margin-top:4px;background:var(--header);color:#fbf3e6;border-radius:6px;
   padding:2px 8px;font-size:13px;font-weight:bold;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hallado .ubic{font-size:18px;padding:4px 10px;margin:4px 0}
+.info .precio{font-size:13px;font-weight:bold;color:var(--accent);margin-top:3px}
+.stock .valor{display:block;font-size:13px;color:var(--header)}
+.resumen .plata{color:var(--ok)}
+.valorTotal{font-size:20px;font-weight:bold;color:var(--ok);margin-top:4px}
 .stock{font-size:12px;padding:6px;background:#eadbc2;text-align:center;font-weight:bold}
 .item.bajo .stock{background:#f6d9a0}
 .item.sin .stock{background:#f1c2b6}
@@ -175,6 +179,7 @@ button.etiqueta{background:var(--sand);color:var(--header)}
   .grilla{grid-template-columns:repeat(4,1fr)}
   .item{border:1px solid #ccc!important;break-inside:avoid}
   .stock{display:none}
+  .info .precio{display:none}
 }
 </style>
 </head>
@@ -258,6 +263,20 @@ button.etiqueta{background:var(--sand);color:var(--header)}
         <input id="stockMinimo" type="number" min="0" value="0">
       </div>
     </div>
+    <div class="fila">
+      <div>
+        <label>💲 Precio</label>
+        <input id="precio" inputmode="decimal" placeholder="Ej: 1500 o 1500,50">
+      </div>
+      <div>
+        <label>El precio es</label>
+        <select id="precioPor">
+          <option value="unidad">por unidad</option>
+          <option value="caja">por caja</option>
+        </select>
+      </div>
+    </div>
+    <div id="precioCalc" style="color:var(--muted);font-size:13px;margin:-4px 0 10px"></div>
     <div class="fila" id="filaStockInicial">
       <div>
         <label>Stock inicial (cajas)</label>
@@ -342,7 +361,7 @@ button.etiqueta{background:var(--sand);color:var(--header)}
     <input type="file" id="archivoBackup" accept=".json" style="display:none">
     <input type="file" id="archivoCSV" accept=".csv,.txt" style="display:none">
     <p style="color:var(--muted);font-size:13px;margin-top:14px">
-      CSV con columnas: <code>contenedor; codigo_barras; codigo_interno; nombre; categoria; ubicacion; unidades_caja; stock_cajas; stock_minimo</code>.
+      CSV con columnas: <code>contenedor; codigo_barras; codigo_interno; nombre; categoria; ubicacion; unidades_caja; stock_cajas; stock_minimo; precio; precio_por</code> (precio_por: unidad o caja).
       Si el código de barras ya existe en ese contenedor, se actualiza (la foto se conserva).
     </p>
     <div class="acciones"><button class="sec" onclick="cerrar('modalDatos')">Cerrar</button></div>
@@ -372,6 +391,23 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const catDe = p => (p.categoria || "").trim() || "Sin categoría";
+/* ---------- Precio y valor del stock ---------- */
+const fmtPlata = new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:2});
+const plata = v => fmtPlata.format(Math.round((+v||0)*100)/100);
+// Precio de una unidad y de una caja, según cómo se cargó (por unidad o por caja)
+const precioUnidad = p => !(+p.precio>0) ? 0 : p.precioPor==="caja" ? p.precio/(+p.unidadesCaja||1) : +p.precio;
+const precioCaja   = p => !(+p.precio>0) ? 0 : p.precioPor==="caja" ? +p.precio : p.precio*(+p.unidadesCaja||1);
+// Plata en stock = cajas × precio por caja (el stock negativo no suma)
+const valorStock   = p => Math.max(0, +p.stockCajas||0) * precioCaja(p);
+// Acepta "1500", "1500,50", "1.500,50" o "1,500.50"
+function leerPrecio(t){
+  t = String(t??"").replace(/[^\d.,-]/g,"");
+  if(!t) return 0;
+  if(t.includes(",") && t.includes(".")) t = t.lastIndexOf(",")>t.lastIndexOf(".") ? t.replace(/\./g,"").replace(",",".") : t.replace(/,/g,"");
+  else if(t.includes(",")) t = t.replace(",",".");
+  else if((t.match(/\./g)||[]).length>1 || /\.\d{3}$/.test(t)) t = t.replace(/\./g,"");
+  const n = parseFloat(t); return isFinite(n) && n>0 ? n : 0;
+}
 const SIN_CONT = "Sin contenedor";
 const contDe = p => (p.contenedor || "").trim() || SIN_CONT;
 // Orden natural: "Contenedor 2" antes que "Contenedor 10"; "Sin contenedor" al final
@@ -435,6 +471,8 @@ function render(){
   });
 
   const sumaCajas = l => l.reduce((s,p)=>s+(+p.stockCajas||0),0);
+  const sumaPlata = l => l.reduce((s,p)=>s+valorStock(p),0);
+  const plataTxt = l => { const v = sumaPlata(l); return v ? ` · ${plata(v)}` : ""; };
 
   // Pestañas de contenedores
   $("tabs").innerHTML = productos.length ?
@@ -455,7 +493,7 @@ function render(){
     }).map(cat=>{
       const its = grupos[cat].sort((a,b)=>(a.nombre||"").localeCompare(b.nombre||"","es"));
       return `<section class="categoria">
-        <h2>${esc(cat)} <small>${its.length} productos · ${sumaCajas(its)} cajas</small></h2>
+        <h2>${esc(cat)} <small>${its.length} productos · ${sumaCajas(its)} cajas${plataTxt(its)}</small></h2>
         <div class="grilla">${its.map(tarjeta).join("")}</div>
       </section>`;
     }).join("");
@@ -463,7 +501,7 @@ function render(){
   const bloqueContenedor = (c, items) => `<section class="contenedor">
       <div class="contHead">
         <h2>📦 ${esc(c)}</h2>
-        <small>${items.length} productos · ${sumaCajas(items)} cajas · ${new Set(items.map(catDe)).size} categorías</small>
+        <small>${items.length} productos · ${sumaCajas(items)} cajas · ${new Set(items.map(catDe)).size} categorías${plataTxt(items)}</small>
       </div>${porCategoria(items)}</section>`;
 
   const cont = $("catalogo");
@@ -494,6 +532,7 @@ function render(){
     `<span>Productos: <b>${delCont.length}</b></span>
      <span>Categorías: <b>${new Set(delCont.map(catDe)).size}</b></span>
      <span>Cajas en stock: <b>${totalCajas}</b></span>
+     <span>💰 Valor del stock: <b class="plata">${plata(sumaPlata(delCont))}</b></span>
      <span>Stock bajo: <b style="color:var(--warn)">${bajos}</b></span>
      <span>Sin stock: <b style="color:var(--danger)">${sin}</b></span>`;
 
@@ -519,8 +558,9 @@ function tarjeta(p){
       <div class="cod">${esc(p.codigoBarras)}</div>` : ""}
       ${p.codigoInterno ? `<div class="interno">Int: ${esc(p.codigoInterno)}</div>` : ""}
       ${p.ubicacion ? `<div class="ubic" title="${esc(p.ubicacion)}">📍 ${esc(p.ubicacion)}</div>` : ""}
+      ${precioCaja(p) ? `<div class="precio">${plata(precioUnidad(p))} c/u · ${plata(precioCaja(p))} la caja</div>` : ""}
     </div>
-    <div class="stock">${+p.stockCajas||0} cajas · ${unidades} u.</div>
+    <div class="stock">${+p.stockCajas||0} cajas · ${unidades} u.${precioCaja(p) ? `<span class="valor">${plata(valorStock(p))}</span>` : ""}</div>
   </div>`;
 }
 
@@ -535,6 +575,7 @@ function abrirNuevo(codigo=""){
   $("contenedor").value = contSel && contSel!==SIN_CONT ? contSel : "";
   $("codigoBarras").value = codigo;
   $("unidadesCaja").value = 1; $("stockMinimo").value = 0; $("stockInicial").value = 0;
+  $("precio").value = ""; $("precioPor").value = "unidad"; precioCalc();
   $("foto").value = "";
   $("preview").innerHTML = `<span class="nofoto">Sin foto</span>`;
   $("filaStockInicial").style.display = "";
@@ -552,6 +593,7 @@ function abrirEditar(id){
   $("codigoBarras").value = p.codigoBarras||""; $("codigoInterno").value = p.codigoInterno||"";
   $("ubicacion").value = p.ubicacion||"";
   $("unidadesCaja").value = p.unidadesCaja||1; $("stockMinimo").value = p.stockMinimo||0;
+  $("precio").value = +p.precio>0 ? String(p.precio).replace(".",",") : ""; $("precioPor").value = p.precioPor||"unidad"; precioCalc();
   $("foto").value = "";
   $("preview").innerHTML = p.foto ? `<img src="${p.foto}">` : `<span class="nofoto">Sin foto</span>`;
   $("filaStockInicial").style.display = "none";
@@ -564,13 +606,21 @@ function abrirEditar(id){
 
 function pintarStock(p){
   $("stockActual").textContent = `${+p.stockCajas||0} cajas`;
-  $("stockUnidades").textContent = `${(+p.stockCajas||0)*(+p.unidadesCaja||1)} unidades (${p.unidadesCaja||1} por caja)`;
+  $("stockUnidades").innerHTML = `${(+p.stockCajas||0)*(+p.unidadesCaja||1)} unidades (${p.unidadesCaja||1} por caja)` +
+    (precioCaja(p) ? `<div class="valorTotal">💰 ${plata(valorStock(p))} en stock</div>` : "");
   const h = (p.movimientos||[]).slice().reverse();
   $("historial").innerHTML = h.length ? h.map(m=>
     `<div><span class="${m.cajas>0?"ent":"sal"}">${m.cajas>0?"+":""}${m.cajas} cajas</span>
      · ${new Date(m.fecha).toLocaleString("es-AR")} ${m.nota?"· "+esc(m.nota):""}</div>`).join("")
     : "<div>Sin movimientos todavía.</div>";
 }
+
+// Muestra al instante el precio por unidad / por caja mientras se carga
+function precioCalc(){
+  const p = {precio:leerPrecio($("precio").value), precioPor:$("precioPor").value, unidadesCaja:parseInt($("unidadesCaja").value)||1};
+  $("precioCalc").textContent = p.precio ? `= ${plata(precioUnidad(p))} por unidad · ${plata(precioCaja(p))} por caja` : "";
+}
+["precio","precioPor","unidadesCaja"].forEach(id=>$(id).addEventListener("input", precioCalc));
 
 $("foto").addEventListener("change", async e=>{
   const f = e.target.files[0]; if(!f) return;
@@ -588,6 +638,8 @@ async function guardar(){
     ubicacion: $("ubicacion").value.trim(),
     unidadesCaja: Math.max(1, parseInt($("unidadesCaja").value)||1),
     stockMinimo: Math.max(0, parseInt($("stockMinimo").value)||0),
+    precio: leerPrecio($("precio").value),
+    precioPor: $("precioPor").value,
     foto: fotoActual
   };
   if(!datos.nombre && !datos.codigoBarras && !datos.codigoInterno){
@@ -688,11 +740,13 @@ function exportarBackup(){
   descargar(`ibragiu-conteiners-${hoy()}.json`, JSON.stringify(productos), "application/json");
 }
 function exportarCSV(){
-  const cab = "contenedor;codigo_barras;codigo_interno;nombre;categoria;ubicacion;unidades_caja;stock_cajas;stock_minimo;stock_unidades";
+  const cab = "contenedor;codigo_barras;codigo_interno;nombre;categoria;ubicacion;unidades_caja;stock_cajas;stock_minimo;stock_unidades;precio;precio_por;precio_caja;valor_stock";
+  const num = v => v ? String(Math.round(v*100)/100).replace(".",",") : "";
   const q = v => `"${String(v??"").replace(/"/g,'""')}"`;
   const filas = productos.slice().sort((a,b)=>ordenCont(contDe(a),contDe(b))||catDe(a).localeCompare(catDe(b),"es")||(a.nombre||"").localeCompare(b.nombre||"","es"))
     .map(p=>[contDe(p),p.codigoBarras,p.codigoInterno,p.nombre,catDe(p),p.ubicacion,p.unidadesCaja,p.stockCajas,p.stockMinimo,
-             (+p.stockCajas||0)*(+p.unidadesCaja||1)].map(q).join(";"));
+             (+p.stockCajas||0)*(+p.unidadesCaja||1), num(+p.precio), +p.precio>0 ? (p.precioPor||"unidad") : "",
+             num(precioCaja(p)), num(valorStock(p))].map(q).join(";"));
   descargar(`stock-${hoy()}.csv`, "﻿"+[cab,...filas].join("\n"), "text/csv");
 }
 
@@ -750,6 +804,8 @@ $("archivoCSV").addEventListener("change", e=>{
         stockMinimo: parseInt(v("stock_minimo"))||0
       };
       if(col("ubicacion")>=0) datos.ubicacion = v("ubicacion");
+      if(col("precio")>=0) datos.precio = leerPrecio(v("precio"));
+      if(col("precio_por")>=0) datos.precioPor = /caja/i.test(v("precio_por")) ? "caja" : "unidad";
       if(!datos.nombre && !cb && !datos.codigoInterno) continue;
       const stock = col("stock_cajas")>=0 ? (parseInt(v("stock_cajas"))||0) : null;
       if(p){
