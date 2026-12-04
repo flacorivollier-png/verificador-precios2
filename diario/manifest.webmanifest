@@ -18,6 +18,7 @@
     {"name": "Escribir hoy", "url": "./#escribir"},
     {"name": "Calendario", "url": "./#calendario"},
     {"name": "Entradas", "url": "./#entradas"},
+    {"name": "Dibujos", "url": "./#dibujos"},
     {"name": "Mapa", "url": "./#mapa"}
   ]
 }
