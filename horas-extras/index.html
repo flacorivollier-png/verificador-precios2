@@ -71,8 +71,7 @@ dialog{width:min(520px,100vw);max-width:none;max-height:92dvh;margin:auto auto 0
 dialog::backdrop{background:#000a}
 dialog h2{font-size:26px;overflow-wrap:anywhere}
 label{display:block;font-size:14px;color:var(--dim)}label input,label select{color:var(--ink);font-size:16px;margin-top:4px}
-.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-block:14px 4px}
-@media(max-width:480px){.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.g3 label:last-child{grid-column:1/-1}}
+.g3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:14px 4px}
 .st{display:grid;grid-template-columns:minmax(0,1fr) 48px 84px 48px;gap:6px;align-items:center;margin-top:8px}
 .st label{font-size:16px;color:var(--ink)}.st input{text-align:center;font-weight:600}.st button{padding:0;font-size:22px}
 .f{margin-top:14px}.err{color:var(--red);font-weight:600;margin:10px 0 0}
@@ -88,7 +87,7 @@ label{display:block;font-size:14px;color:var(--dim)}label input,label select{col
 <h2 id="rN"></h2><div class="dim" id="rF"></div>
 <label class="f">Ese día<select id="rE"><option value="trabajo">Trabajó</option><option value="ausente">Ausente</option><option value="franco">Franco</option><option value="vacaciones">Vacaciones</option><option value="licencia">Licencia</option></select></label>
 <div id="rH">
-<div class="g3"><label>Entrada<input type="time" id="rI"></label><label>Salida<input type="time" id="rO"></label><label>Descanso (min)<input id="rD" inputmode="numeric" placeholder="0"></label></div>
+<div class="g3"><label>Entrada<input type="time" id="rI"></label><label>Salida<input type="time" id="rO"></label></div>
 <small class="dim" id="rT">Con entrada y salida se calcula solo. También podés poner las horas a mano.</small>
 <div id="sts"></div></div>
 <label class="f">Nota<input id="rNota" maxlength="200" placeholder="Opcional"></label>
@@ -204,7 +203,7 @@ const guardar=async(id,f,r)=>{const k=f.slice(0,7)+'_'+id,ref=db.doc('meses/'+k)
   catch(e){if(e?.code!=='invalid_argument')throw e;
     if((await ref.get()).exists)throw e;
     await ref.set({emp:id,anio:+f.slice(0,4),mes:f.slice(0,7),dias:{[d]:r}})}};
-const nuevoRec=(e,o)=>({estado:'trabajo',of:0,e50:0,e100:0,ent:'',sal:'',desc:0,nota:'',valor:e.valor??null,...o});
+const nuevoRec=(e,o)=>({estado:'trabajo',of:0,e50:0,e100:0,ent:'',sal:'',nota:'',valor:e.valor??null,...o});
 const malos=new Set(),avisar=(k,b)=>{b?malos.add(k):malos.delete(k);$('warn').hidden=!malos.size;$('warn').textContent='No se llega a los datos ahora. Lo que ves puede estar desactualizado.'};
 function sub(k,q,cb){const tm=setTimeout(()=>avisar(k,true),10000);
   q.onSnapshot(s=>{const c=s.metadata.fromCache;if(!c){clearTimeout(tm);avisar(k,false)}cb(s,c);render()},
@@ -219,30 +218,29 @@ const mover=n=>{const d=dt(S.f);if(S.t==='dia')d.setDate(d.getDate()+n);else{d.s
 const K=[['of','Oficiales'],['e50','Extra al 50%'],['e100','Extra al 100%']];
 $('sts').innerHTML=K.map(([k,n])=>`<div class="st"><label for="h_${k}">${n}</label><button type="button" data-s="${k}" data-n="-30" aria-label="Restar media hora, ${n}">−</button><input id="h_${k}" inputmode="text" autocomplete="off"><button type="button" data-s="${k}" data-n="30" aria-label="Sumar media hora, ${n}">+</button></div>`).join('');
 const verR=()=>{$('rH').hidden=$('rE').value!=='trabajo'};
-const leerR=()=>({e:$('rE').value,i:$('rI').value,o:$('rO').value,d:$('rD').value,n:$('rNota').value,h:K.map(([k])=>$('h_'+k).value)});
-function ponerR(x){$('rE').value=x.e;$('rI').value=x.i;$('rO').value=x.o;$('rD').value=x.d;$('rNota').value=x.n;K.forEach(([k],i)=>$('h_'+k).value=x.h[i]);verR()}
+const leerR=()=>({e:$('rE').value,i:$('rI').value,o:$('rO').value,n:$('rNota').value,h:K.map(([k])=>$('h_'+k).value)});
+function ponerR(x){$('rE').value=x.e;$('rI').value=x.i;$('rO').value=x.o;$('rNota').value=x.n;K.forEach(([k],i)=>$('h_'+k).value=x.h[i]);verR()}
 function abrirR(id,f,x){const e=emps[id];if(!e)return;const r=rec(id,f);R={id,f};
   $('rN').textContent=e.nombre;$('rF').textContent=cap(DIA[wd(f)])+' '+ +f.slice(8)+' de '+MES[+f.slice(5,7)-1]+(fers[f]?' · feriado, las extras van al 100%':'');
   $('rErr').textContent='';$('rDel').hidden=!r;$('rOk').disabled=false;
-  ponerR(x||(r?{e:r.estado,i:r.ent||'',o:r.sal||'',d:r.desc?String(r.desc):'',n:r.nota||'',h:K.map(([k])=>hi(num(r[k])))}:{e:'trabajo',i:'',o:'',d:'',n:'',h:[hi(base(e,f)),'0','0']}));
+  ponerR(x||(r?{e:r.estado,i:r.ent||'',o:r.sal||'',n:r.nota||'',h:K.map(([k])=>hi(num(r[k])))}:{e:'trabajo',i:'',o:'',n:'',h:[hi(base(e,f)),'0','0']}));
   if(!$('dR').open)$('dR').showModal()}
 function calcular(){const a=$('rI').value,b=$('rO').value;if(!a||!b||!R)return;
   const m=s=>+s.slice(0,2)*60+ +s.slice(3,5);let i=m(a),o=m(b);if(o<=i)o+=1440;
-  const des=+$('rD').value||0,tot=o-i-des;if(tot<0){$('rErr').textContent='El descanso es más largo que el turno.';return}
+  const tot=o-i;
   $('rErr').textContent='';
   const of=Math.min(tot,base(emps[R.id],R.f)),ex=tot-of,w=wd(R.f);
   const c=w===0||fers[R.f]?ex:w===6?Math.min(ex,Math.max(0,o-780)):0;
   $('h_of').value=hi(of);$('h_e50').value=hi(ex-c);$('h_e100').value=hi(c)}
-['rI','rO','rD'].forEach(i=>$(i).addEventListener('input',calcular));
+['rI','rO'].forEach(i=>$(i).addEventListener('input',calcular));
 $('rE').addEventListener('change',verR);
 $('sts').addEventListener('click',ev=>{const b=ev.target.closest('[data-s]');if(!b)return;const i=$('h_'+b.dataset.s),v=parse(i.value);i.value=hi(Math.max(0,Math.min(1440,num(v)+ +b.dataset.n)))});
 $('fR').addEventListener('submit',async ev=>{ev.preventDefault();const {id,f}=R,e=emps[id],x=leerR(),tr=x.e==='trabajo',h=tr?x.h.map(parse):[0,0,0];
   if(h.some(Number.isNaN)){$('rErr').textContent='Escribí las horas así: 8, 8:30 u 8,5.';return}
-  if(tr&&!/^\d*$/.test(x.d.trim())){$('rErr').textContent='El descanso va en minutos, por ejemplo 30.';return}
   if(h[0]+h[1]+h[2]>1440){$('rErr').textContent='Suma más de 24 horas en un día.';return}
   if(tr&&!(h[0]+h[1]+h[2])){$('rErr').textContent='Poné las horas trabajadas, o elegí Ausente o Franco.';return}
   $('rErr').textContent='';$('rOk').disabled=true;
-  try{await guardar(id,f,nuevoRec(e,{estado:x.e,of:h[0],e50:h[1],e100:h[2],ent:tr?x.i:'',sal:tr?x.o:'',desc:tr?+x.d||0:0,nota:x.n.trim(),valor:rec(id,f)?.valor??e.valor??null}));
+  try{await guardar(id,f,nuevoRec(e,{estado:x.e,of:h[0],e50:h[1],e100:h[2],ent:tr?x.i:'',sal:tr?x.o:'',nota:x.n.trim(),valor:rec(id,f)?.valor??e.valor??null}));
     if(R&&R.id===id&&R.f===f)$('dR').close();toast('Guardado: '+e.nombre)}
   catch(er){$('rErr').textContent=fallo(er)}$('rOk').disabled=false});
 $('rDel').addEventListener('click',async()=>{const {id,f}=R,r=rec(id,f);if(!r)return;
