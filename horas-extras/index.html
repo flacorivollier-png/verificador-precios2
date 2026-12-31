@@ -76,6 +76,7 @@ main h2{font-size:22px;margin:22px 0 12px}
 .tot{background:#fbeadd;border-radius:14px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0 8px}.tot b{font-size:34px;line-height:1;color:#b23c17;font-variant-numeric:tabular-nums}
 .sig{width:100%;border-radius:16px;margin-block:12px 4px;min-height:52px}
 .sem .row{padding-block:11px;margin-bottom:4px}.sem .row[aria-current=true]{outline:2px solid var(--ink);outline-offset:-2px}
+.wa{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border:0;border-radius:16px;background:#137a45;color:#fff;font-weight:600;margin-block:0 12px}.wa svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .rap{display:flex;gap:8px;margin-top:6px}.rap button{flex:1}
 </style>
 <main class="w"><p class="warn" id="warn" hidden></p><div id="v"></div></main>
@@ -192,7 +193,7 @@ function render(){
         h+=`<button class="row day" data-a="regd" data-f="${f}"><div class="top"><span class="${r?'':'dim'}">${cap(DIA[wd(f)].slice(0,3))} ${d}</span><span class="${x?'x':'dim'}">${!r?'Sin cargar':r.estado!=='trabajo'?esc(EST[r.estado]||''):x?'+ '+hs(x):hs(r.of)}</span></div>${x||r?.nota?`<small class="dim">${x?hs(r.of)+' oficiales':''}${r.nota?(x?' · ':'')+esc(r.nota):''}</small>`:''}</button>`}
     }else{
       const L=lista().map(e=>({e,o:suma(ym,e.id)})).filter(q=>q.e.activo!==false||q.o.d),mx=Math.max(60,...L.map(q=>q.o.of+q.o.ex));
-      h=(des?`<div class="acts" style="margin-top:0">${des}</div>`:'')+L.map(({e,o})=>`<button class="row" data-a="det" data-id="${esc(e.id)}"><div class="top"><b>${esc(e.nombre)}</b><span class="${o.ex?'x':'dim'}">${o.ex?'+ '+hs(o.ex):'Sin extras'}</span></div>${bar(o,mx)}<small class="dim">${o.d} ${o.d===1?'día trabajado':'días trabajados'} · ${hs(o.of)} oficiales${o.aus?' · '+o.aus+(o.aus===1?' ausencia':' ausencias'):''}${o.p?' · '+plata(o.p)+' por extras':''}</small></button>`).join('');
+      h=btnWa('Mandar el mes por WhatsApp')+(des?`<div class="acts" style="margin-top:0">${des}</div>`:'')+L.map(({e,o})=>`<button class="row" data-a="det" data-id="${esc(e.id)}"><div class="top"><b>${esc(e.nombre)}</b><span class="${o.ex?'x':'dim'}">${o.ex?'+ '+hs(o.ex):'Sin extras'}</span></div>${bar(o,mx)}<small class="dim">${o.d} ${o.d===1?'día trabajado':'días trabajados'} · ${hs(o.of)} oficiales${o.aus?' · '+o.aus+(o.aus===1?' ausencia':' ausencias'):''}${o.p?' · '+plata(o.p)+' por extras':''}</small></button>`).join('');
     }
   }else{
     const sel=emps[S.sel]?S.sel:'',o=suma(y,sel);
@@ -226,7 +227,7 @@ function planilla(A){
       return `<tr>${b}${c('i','Llegada')}${c('o','Salida')}<td class="ex" id="x${f}"></td></tr>`}).join('')}</tbody></table>
 <div class="tot"><span>Horas extras<br>de la semana</span><b id="tE"></b></div><small id="tO" style="color:#75604f"></small></section>
 ${sg?`<button class="pri sig" data-a="ver" data-id="${esc(sg.id)}">Siguiente: ${esc(sg.nombre)}</button>`:''}
-<h2>Toda la semana</h2><div class="sem" id="res"></div>`}
+<h2>Toda la semana</h2><div class="sem" id="res"></div><div style="height:8px"></div>${btnWa("Mandar la semana por WhatsApp")}`}
   let of=0,ex=0;
   w.forEach(f=>{const x=$('x'+f),r=rec(S.emp,f);if(r){of+=num(r.of);ex+=ext(r)}if(!x)return;const q=fila(f);
     for(const z of['i','o']){const c=$(z+f);if(c!==document.activeElement){c.value=q[z];c.setAttribute('aria-invalid',Number.isNaN(hora(q[z]))||(z==='o'&&hora(q.o)!==null&&hora(q.i)!==null&&hora(q.o)<=hora(q.i)))}}
@@ -251,6 +252,23 @@ $('v').addEventListener('input',ev=>{const c=ev.target,f=c.dataset.f;if(!c.datas
   if(listo&&ev.inputType!=='deleteContentBackward'){c.value=hm(hora(c.value));anotar(f);seguir(c)}else anotar(f)});
 $('v').addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.dataset.z){ev.preventDefault();seguir(ev.target)}});
 const seguir=c=>{const L=[...document.querySelectorAll('.hoja input')],n=L[L.indexOf(c)+1];n?n.focus():c.blur()};
+
+// Mensaje para WhatsApp: se abre con el texto listo y ahí se elige a quién mandarlo
+const btnWa=t=>`<button class="wa" data-a="wa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></svg>${t}</button>`;
+function mensaje(){const sem=S.t==='sem',w=semana(),ym=S.f.slice(0,7),L=[];let ex=0,p=0,n=0;
+  for(const e of lista()){
+    const F=sem?w:Array.from({length:31},(_,i)=>ym+'-'+pad(i+1)),R=F.map(f=>[f,rec(e.id,f)]).filter(q=>q[1]);
+    if(!R.length){if(e.activo!==false)L.push('','*'+e.nombre+'*: sin cargar');continue}
+    const x=R.reduce((a,q)=>a+ext(q[1]),0),v=R.reduce((a,q)=>a+pago(q[1],e),0);ex+=x;p+=v;n++;
+    L.push('','*'+e.nombre+': '+hm(x)+' hs extras*'+(v?' ('+plata(v)+')':''));
+    if(sem)for(const[f,r]of R)L.push(cap(DIA[wd(f)])+' '+ +f.slice(8)+': '+(r.estado!=='trabajo'?EST[r.estado]||'':(r.ent&&r.sal?hm(hora(r.ent))+' a '+hm(hora(r.sal))+', ':'')+hm(ext(r))+' extras'))}
+  if(!n)return '';
+  return ['*Horas extras*',sem?'Semana del '+rango()+' de '+w[5].slice(0,4):cap(MES[+ym.slice(5)-1])+' '+ym.slice(0,4),...L,'','*Total: '+hm(ex)+' hs extras*'+(p?' ('+plata(p)+')':'')].join('\n')}
+function whatsapp(){
+  if(S.t==='sem'){const w=semana(),m=activos().find(e=>w.some(f=>bor[e.id+f]));if(m)return toast('Hay un día sin terminar en la planilla de '+m.nombre+'.')}
+  const t=mensaje();if(!t)return toast('Todavía no hay horas cargadas para mandar.');
+  const q=encodeURIComponent(t);
+  if(matchMedia('(pointer:coarse)').matches)location.href='whatsapp://send?text='+q;else window.open('https://wa.me/?text='+q,'_blank','noopener')}
 
 // Datos: un documento por empleado y mes
 const guardar=async(id,f,r)=>{const k=f.slice(0,7)+'_'+id,ref=db.doc('meses/'+k),d=f.slice(8);
@@ -354,6 +372,7 @@ $('v').addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]')
   if(a==='det'){ir({det:id});scrollTo(0,0)}if(a==='volver')ir({det:null});
   if(a==='mes'){ir({t:'mes',f:S.f.slice(0,4)+'-'+pad(b.dataset.m)+'-01',auto:false,det:S.sel||null});scrollTo(0,0)}
   if(a==='csv')csv();if(a==='copia')copia();if(a==='copiar')copiar();
+  if(a==='wa')whatsapp();
   if(a==='ver'){ir({emp:id});scrollTo(0,0)}
 });
 async function copia(){const t=today();
