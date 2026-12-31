@@ -1,5 +1,5 @@
 // Permite usar la app sin internet. Cambiar VERSION al modificar la app.
-const VERSION = 'horas-extras-v3';
+const VERSION = 'horas-extras-v4';
 const ARCHIVOS = ['./', './index.html', './datos.js', './manifest.webmanifest', './logo.png', './fonts/montserrat-latin-400-normal.woff2', './fonts/montserrat-latin-600-normal.woff2', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
