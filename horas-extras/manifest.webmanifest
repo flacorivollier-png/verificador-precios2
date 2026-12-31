@@ -1,7 +1,7 @@
 {
   "name": "Horas extras",
   "short_name": "Horas extras",
-  "description": "Registro de horas oficiales y extras de empleados por día, mes y año.",
+  "description": "Planilla semanal de horarios y horas extras de los empleados.",
   "lang": "es-AR",
   "start_url": "./",
   "scope": "./",
