@@ -255,15 +255,10 @@ const seguir=c=>{const L=[...document.querySelectorAll('.hoja input')],n=L[L.ind
 
 // Mensaje para WhatsApp: se abre con el texto listo y ahí se elige a quién mandarlo
 const btnWa=t=>`<button class="wa" data-a="wa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></svg>${t}</button>`;
-function mensaje(){const sem=S.t==='sem',w=semana(),ym=S.f.slice(0,7),L=[];let ex=0,p=0,n=0;
-  for(const e of lista()){
-    const F=sem?w:Array.from({length:31},(_,i)=>ym+'-'+pad(i+1)),R=F.map(f=>[f,rec(e.id,f)]).filter(q=>q[1]);
-    if(!R.length){if(e.activo!==false)L.push('','*'+e.nombre+'*: sin cargar');continue}
-    const x=R.reduce((a,q)=>a+ext(q[1]),0),v=R.reduce((a,q)=>a+pago(q[1],e),0);ex+=x;p+=v;n++;
-    L.push('','*'+e.nombre+': '+hm(x)+' hs extras*'+(v?' ('+plata(v)+')':''));
-    if(sem)for(const[f,r]of R)L.push(cap(DIA[wd(f)])+' '+ +f.slice(8)+': '+(r.estado!=='trabajo'?EST[r.estado]||'':(r.ent&&r.sal?hm(hora(r.ent))+' a '+hm(hora(r.sal))+', ':'')+hm(ext(r))+' extras'))}
-  if(!n)return '';
-  return ['*Horas extras*',sem?'Semana del '+rango()+' de '+w[5].slice(0,4):cap(MES[+ym.slice(5)-1])+' '+ym.slice(0,4),...L,'','*Total: '+hm(ex)+' hs extras*'+(p?' ('+plata(p)+')':'')].join('\n')}
+function mensaje(){const sem=S.t==='sem',w=semana(),ym=S.f.slice(0,7),L=[];
+  for(const e of lista()){const R=(sem?w:Array.from({length:31},(_,i)=>ym+'-'+pad(i+1))).map(f=>rec(e.id,f)).filter(Boolean);
+    if(R.length)L.push(e.nombre+': '+hm(R.reduce((a,r)=>a+ext(r),0))+' hs')}
+  return L.length?['*Horas extras '+(sem?'del '+rango():'de '+MES[+ym.slice(5)-1]+' '+ym.slice(0,4))+'*',...L].join('\n'):''}
 function whatsapp(){
   if(S.t==='sem'){const w=semana(),m=activos().find(e=>w.some(f=>bor[e.id+f]));if(m)return toast('Hay un día sin terminar en la planilla de '+m.nombre+'.')}
   const t=mensaje();if(!t)return toast('Todavía no hay horas cargadas para mandar.');
